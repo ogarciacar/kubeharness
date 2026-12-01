@@ -8,7 +8,7 @@ export const PHASES = ["new", "validating", "provisioning", "wait-usable", "read
 export const LAMPS = [...PHASES, "test", "cleanup"];
 
 // internal/profile/envoygateway.go EnvoyGateway and agentgateway.go
-// AgentGateway (profile names); README.md "Install a gateway profile" (pins).
+// AgentGateway (profile names); docs/overview.md "Install a gateway profile" (pins).
 export const PROFILES = {
   "gateway-api": {
     label: "Envoy Gateway",
@@ -25,10 +25,10 @@ export const PROFILES = {
 };
 
 // go.mod sigs.k8s.io/kind v0.33.0 and its default node image's Kubernetes,
-// README.md "go test -tags e2e" and docs/adr/0030 (the tested combination).
+// docs/overview.md "go test -tags e2e" and docs/adr/0030 (the tested combination).
 export const CLUSTER = "kind v0.33.0 · k8s v1.37.0";
 
-// Recorded report-line values. README.md's sample report line is one
+// Recorded report-line values. docs/overview.md's sample report line is one
 // gateway-api run; the agentgateway install= times are CONCEPT.md "S3 slice 6"
 // (G01–G03) and "S4 A01 result" (about 6.2s); K01's is its committed trace
 // (traces/K01-gateway-agentgateway.jsonl). Fields the repo does not record

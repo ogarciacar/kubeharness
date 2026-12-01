@@ -4,7 +4,7 @@
 > **Last reviewed:** 2026-11-08.  
 > **Audience:** Maintainer, reviewers, contributors, and pstack planning agents.  
 > **Source of truth for:** Product boundary, accepted direction, candidate requirements, lifecycle and platform architecture, verification experiments, success measures, and open questions.  
-> **Companion:** [README.md](README.md) provides the public-facing introduction.
+> **Companion:** [README.md](README.md) is the entry point, and [docs/overview.md](docs/overview.md) provides the public-facing introduction.
 
 ## 1. Executive concept
 
