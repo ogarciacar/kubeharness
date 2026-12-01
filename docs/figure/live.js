@@ -71,6 +71,7 @@ const TOUR = [
   ["gateway-agentgateway", "G01"],
   ["gateway-agentgateway", "A01"],
   ["gateway-agentgateway", "K01"],
+  ["gateway-agentgateway", "K02"],
   ["gateway-agentgateway", "G02"],
   ["gateway-agentgateway", "G03"],
 ];

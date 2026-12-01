@@ -12,7 +12,7 @@ This directory is the maintained source for verifying what a reader sees in the 
 ## Driving conventions
 
 - Run every journey with `scripts/drive.sh <feature-id> [--light] journeys/<feature-id>.json`. The `replay` and `replay-failing` journeys take `--replay` after `--light`. In the feature files `scripts/…` and `journeys/…` are relative to the skill directory. Run those commands from `.cursor/skills/verify-kubeharness-figure/`, or from the repository root with that prefix on both paths, as `SKILL.md` writes them.
-- Select by clicking `button[data-profile="gateway-api"|"gateway-agentgateway"]` and `button[data-scenario="G01"|"G02"|"G03"|"A01"|"K01"]`. A click ends the tour and restarts the run from `new`.
+- Select by clicking `button[data-profile="gateway-api"|"gateway-agentgateway"]` and `button[data-scenario="G01"|"G02"|"G03"|"A01"|"K01"|"K02"]`. A click ends the tour and restarts the run from `new`.
 - Wait on `.kh-stage` `data-step` or `data-phase` with `until`. Never use a fixed sleep longer than one step.
 - Treat `[data-say]` and `[data-report]` text as literal. It comes from `docs/figure/model.mjs`.
 - After a failed drive, run `scripts/cleanup.sh`, keep the artifacts, rerun doctor, then retry.
@@ -43,4 +43,5 @@ Each feature file starts with an H1 title and one paragraph describing what the 
 - [G03 weight flip](./g03-weight-flip.md) covers the blue, green, blue flips under steady traffic.
 - [A01 MCP](./a01-mcp.md) covers the MCP port, `tools/list`, and `sum(40,2) = 42` on the calculator display.
 - [K01 models](./k01-models.md) covers the three model lamps, the tag beside each, the bold tag of the lit lamp and the display tag on the kronk post, `/m/unknown/` stopping at the diverter, the crossed route, and the one-backend bench.
-- [Replay](./replay.md) covers the replay page: real recorded G01, G02, G03, A01 and K01 runs with the real cluster name, Pods, object names, lever, gate, MCP port, model lamps, display, pulses and report line at their recorded times.
+- [K02 weights](./k02-models.md) covers the same lamps for a 50/30/20 HTTPRoute on `/v1/chat/completions`. The lever stays on kronk. The recorded run is 100 chats.
+- [Replay](./replay.md) covers the replay page: real recorded G01, G02, G03, A01, K01, and K02 runs with the real cluster name, Pods, object names, lever, gate, MCP port, model lamps, display, pulses and report line at their recorded times.

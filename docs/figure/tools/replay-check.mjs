@@ -13,6 +13,7 @@ import { answerOf, bodyOf, checksOf, describe, groupsOf, modelIn, objectsOf, par
 import { BACKENDS, LAMPS, PROFILES, REPLAY, SCENARIOS } from "../model.mjs";
 import { benchWordsIn } from "./bench-words.mjs";
 import { answersOf } from "./k01-route.mjs";
+import { answeredIds } from "./k02-models.mjs";
 
 const fig = new URL("..", import.meta.url).pathname;
 const dir = resolve(fig, process.argv[2] ?? "traces");
@@ -284,6 +285,32 @@ for (const r of of("K01")) {
   assert.ok(idle.length >= 4 && idle.every((s) => s.model === -1 && s.display === ""), `${r.name}: no lamp or tag shows while the test applies a route or waits for it`);
   const play = timed(r.steps, timeMap(bodyOf(r.events), r.facts.body)).filter((s) => inBody(r, s));
   assert.ok(play.every((s) => s.gap * r.facts.body.rate <= 12), `${r.name}: every body step fits the 12 s maxHold at ×${r.facts.body.rate}`);
+}
+
+// K02: testdata/k02/route.yaml weights 50/30/20; TestK02WeightedSplit in k02_test.go.
+// One path, so there is no crossed route to check.
+for (const r of of("K02")) {
+  const models = r.facts.models;
+  const ids = Object.keys(models);
+  assert.equal(BACKENDS.K02.b, null, `${r.name}: one backend, the kronk post`);
+  assert.equal(r.facts.weights, null, `${r.name}: the lever follows the path, not a weight directory`);
+  assert.equal(r.steps.at(-1).verdict, "PASS", `${r.name}: the recorded run passed (report cause=ok)`);
+  assert.deepEqual(headsOf(r), ["Gateway default/edge", "HTTPRoute default/llm", "Service default/kronk"], `${r.name}: the three group headings`);
+  assert.deepEqual(rowsOn(r, "a"), ["AgentgatewayBackend default/gemma", "AgentgatewayBackend default/qwen", "AgentgatewayBackend default/smol", "Service default/kronk", ...podsOf(r, "a")].sort(), `${r.name}: the three backends, kronk's Service and its Pod on post a`);
+  const answered = answeredIds(r.lines);
+  for (const id of answered) assert.ok(id in models, `${r.name}: a response names ${id}, which is not a key of REPLAY.K02.models`);
+  for (const id of ids) assert.ok(answered.includes(id), `${r.name}: ${id} answers at least once`);
+  const pulsed = r.steps.filter((s) => s.pulses.length);
+  for (const s of pulsed) {
+    const id = ids.find((k) => s.say.includes(`from ${k}`));
+    assert.ok(id, `${r.name}: step at ${s.at} names the model that answered (${s.say})`);
+    assert.equal(s.model, ids.indexOf(id), `${r.name}: step at ${s.at} lights the lamp of ${id}`);
+    assert.equal(s.display, models[id].tag, `${r.name}: step at ${s.at} displays ${models[id].tag}`);
+    assert.equal(s.lever, "a", `${r.name}: step at ${s.at} leaves the lever on kronk`);
+    assert.ok(s.pulses.every((p) => p.to === "a"), `${r.name}: step at ${s.at} sends every pulse to kronk`);
+  }
+  assert.deepEqual([...new Set(pulsed.map((s) => s.model))].sort(), ids.map((_, i) => i), `${r.name}: every model lamp lights`);
+  assert.ok(!pulsesOf(r.steps).includes("b"), `${r.name}: no pulse travels to the hidden post b`);
 }
 
 execFileSync(process.execPath, ["build.mjs", "--traces", dir], { cwd: fig });
