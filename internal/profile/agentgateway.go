@@ -1,5 +1,7 @@
 package profile
 
+import "slices"
+
 // Digests are those of each image's multi-arch index, so kubelet resolves the
 // node's platform. They were read with docker buildx imagetools inspect.
 //
@@ -60,8 +62,22 @@ var agentgatewayPins = Pins{
 	LoadImages: true,
 }
 
+// agentgatewayModelsPins differ from agentgatewayPins only in the controller
+// layer, which turns on the AgentgatewayModel API. v1.4.1 ships it off.
+var agentgatewayModelsPins = func() Pins {
+	p := agentgatewayPins
+	p.Controller.Set = append(slices.Clone(p.Controller.Set), "agentgatewayModels.enabled=true")
+	p.Controller.Path = "agentgateway/controller-models.yaml"
+	return p
+}()
+
+var agentgatewayControllers = []Deployment{{Namespace: agentgatewayNamespace, Name: "agentgateway"}}
+
 // AgentGateway is the gateway-agentgateway profile: agentgateway's own
 // controller (D07, D26) on the shared Gateway API CRDs. It is a variable so
 // tests in this module can install a broken variant through the public API.
-var AgentGateway = recipe("gateway-agentgateway", "agentgateway.dev/agentgateway",
-	[]Deployment{{Namespace: agentgatewayNamespace, Name: "agentgateway"}}, agentgatewayPins)
+var AgentGateway = recipe("gateway-agentgateway", "agentgateway.dev/agentgateway", agentgatewayControllers, agentgatewayPins)
+
+// AgentGatewayModels is the gateway-agentgateway-models profile:
+// AgentGateway with AgentgatewayModel serving enabled.
+var AgentGatewayModels = recipe("gateway-agentgateway-models", "agentgateway.dev/agentgateway", agentgatewayControllers, agentgatewayModelsPins)

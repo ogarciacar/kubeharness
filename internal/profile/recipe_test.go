@@ -274,6 +274,63 @@ func TestRecipeKindsComeFromTheEmbeddedCRDs(t *testing.T) {
 	}
 }
 
+func TestOnlyTheModelsProfileEnablesAgentgatewayModels(t *testing.T) {
+	for _, c := range []struct {
+		r    *Recipe
+		want string
+	}{
+		{AgentGateway(), ""},
+		{AgentGatewayModels(), "true"},
+	} {
+		if got := controllerEnv(t, c.r, "AGW_ENABLE_AGENTGATEWAY_MODELS"); got != c.want {
+			t.Errorf("%s: controller AGW_ENABLE_AGENTGATEWAY_MODELS = %q, want %q", c.r.Name, got, c.want)
+		}
+	}
+}
+
+func TestModelsProfileKeepsTheAgentGatewayPins(t *testing.T) {
+	ag, models := AgentGateway(), AgentGatewayModels()
+	if slices.Contains(ag.Pins.Controller.Set, "agentgatewayModels.enabled=true") {
+		t.Errorf("%s sets agentgatewayModels.enabled=true", ag.Name)
+	}
+	if ag.Pins.Controller.Path == models.Pins.Controller.Path {
+		t.Errorf("both profiles render the controller layer to %s", ag.Pins.Controller.Path)
+	}
+	a, m := ag.Pins, models.Pins
+	a.Controller.Set, a.Controller.Path = nil, ""
+	m.Controller.Set, m.Controller.Path = nil, ""
+	if !reflect.DeepEqual(a, m) {
+		t.Errorf("pins differ beyond the controller values and path:\n%s: %+v\n%s: %+v", ag.Name, a, models.Name, m)
+	}
+	if models.ControllerName != ag.ControllerName || !slices.Equal(models.Controllers, ag.Controllers) {
+		t.Errorf("%s waits on %s %v, %s on %s %v", models.Name, models.ControllerName, models.Controllers, ag.Name, ag.ControllerName, ag.Controllers)
+	}
+}
+
+// controllerEnv returns the value of env var name on the agentgateway
+// controller container, or "" when the container does not set it.
+func controllerEnv(t *testing.T, r *Recipe, name string) string {
+	t.Helper()
+	for _, o := range decode(t, r.Layers.Controller) {
+		if o.GetKind() != "Deployment" || o.GetName() != "agentgateway" {
+			continue
+		}
+		containers, _, _ := unstructured.NestedSlice(o.Object, "spec", "template", "spec", "containers")
+		for _, c := range containers {
+			env, _, _ := unstructured.NestedSlice(c.(map[string]any), "env")
+			for _, e := range env {
+				if e := e.(map[string]any); e["name"] == name {
+					v, _ := e["value"].(string)
+					return v
+				}
+			}
+		}
+		return ""
+	}
+	t.Fatalf("%s controller layer has no Deployment agentgateway", r.Name)
+	return ""
+}
+
 func TestCRDKindsRequiresAStorageVersion(t *testing.T) {
 	_, err := crdKinds(Layer{Path: "bad.yaml", YAML: []byte(`
 apiVersion: apiextensions.k8s.io/v1

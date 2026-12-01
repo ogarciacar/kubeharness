@@ -519,6 +519,7 @@ func TestGatewayProfileName(t *testing.T) {
 	}{
 		{EnvoyGateway(), "gateway-api"},
 		{AgentGateway(), "gateway-agentgateway"},
+		{AgentGatewayModels(), "gateway-agentgateway-models"},
 		{GatewayProfile{}, ""},
 	} {
 		if got := c.p.Name(); got != c.want {
@@ -528,7 +529,7 @@ func TestGatewayProfileName(t *testing.T) {
 }
 
 func TestPublicProfilesAreTheRecipes(t *testing.T) {
-	got := []string{EnvoyGateway().Name(), AgentGateway().Name()}
+	got := []string{EnvoyGateway().Name(), AgentGateway().Name(), AgentGatewayModels().Name()}
 	var want []string
 	for _, r := range profile.Recipes() {
 		want = append(want, r.Name)

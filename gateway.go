@@ -49,6 +49,13 @@ func EnvoyGateway() GatewayProfile { return GatewayProfile{profile.EnvoyGateway(
 // work under AgentGateway unchanged, as far as the Gateway API contract goes.
 func AgentGateway() GatewayProfile { return GatewayProfile{profile.AgentGateway()} }
 
+// AgentGatewayModels is the gateway-agentgateway-models profile: AgentGateway
+// with the same pins, plus the AgentgatewayModel API turned on. A listener
+// that allows kind AgentgatewayModel then serves /v1/chat/completions for the
+// models attached to it, with no HTTPRoute. Under AgentGateway that listener
+// stays ResolvedRefs=False with reason InvalidRouteKinds.
+func AgentGatewayModels() GatewayProfile { return GatewayProfile{profile.AgentGatewayModels()} }
+
 // Name is the profile's name, such as "gateway-api", as the report line shows
 // it. It is empty for the zero GatewayProfile.
 func (p GatewayProfile) Name() string {

@@ -122,6 +122,7 @@ type catalogEntry struct {
 var catalog = []catalogEntry{
 	{pins: envoyGatewayPins, new: func() *Recipe { return EnvoyGateway() }},
 	{pins: agentgatewayPins, new: func() *Recipe { return AgentGateway() }},
+	{pins: agentgatewayModelsPins, new: func() *Recipe { return AgentGatewayModels() }},
 }
 
 // Pinned lists the pins of every recipe in Recipes, in the same order, for
