@@ -19,15 +19,15 @@ export const PROFILES = {
   "gateway-agentgateway": {
     label: "agentgateway",
     name: "gateway-agentgateway",
-    pins: "Gateway API v1.6.1 · agentgateway v1.4.1",
+    pins: "Gateway API v1.6.1 · agentgateway v1.7.0",
     scenarios: ["G01", "G02", "G03", "A01", "K01", "K02"],
   },
   // internal/profile/agentgateway.go AgentGatewayModels. The version pins match
-  // AgentGateway; the profile adds agentgatewayModels.enabled=true.
+  // AgentGateway; the profile sets agentgatewayModels.enabled=true.
   "gateway-agentgateway-models": {
     label: "agentgateway models",
     name: "gateway-agentgateway-models",
-    pins: "Gateway API v1.6.1 · agentgateway v1.4.1",
+    pins: "Gateway API v1.6.1 · agentgateway v1.7.0",
     scenarios: ["K03"],
   },
 };

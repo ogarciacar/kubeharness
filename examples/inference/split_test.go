@@ -208,7 +208,7 @@ func rewrittenTo(doc modelDoc) (model, error) {
 	return model{}, fmt.Errorf("model %s has no model transformation", doc.Metadata.Name)
 }
 
-// agentgateway v1.4.1 picks each request's backend at random by weight, so a
+// agentgateway v1.7.0 picks each request's backend at random by weight, so a
 // correct split only lands near its weights. band is the expected count plus
 // or minus three binomial standard deviations.
 func band(split []share, s share, n int) (lo, hi int) {

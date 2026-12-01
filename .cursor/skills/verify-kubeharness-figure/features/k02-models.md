@@ -24,7 +24,7 @@ Preconditions:
 - Doctor exits 0.
 
 - **Scripted scene.** Click `agentgateway`, then `K02`. The scene is four steps in `model.mjs`: the weighted `AwaitRoute`, then one chat for each model. `scripts/record.sh gateway-agentgateway K02` films that page. Use it to check the drawing. The recorded run below is the proof of a real test.
-- **Recorded run.** [Replay](./replay.md) plays `TestK02WeightedSplit`. `scripts/replay-journey.mjs` writes the K02 leg of `journeys/replay.json`. It waits for each model in the order that model first answers in the trace, with the say line `POST http://llm.example/v1/chat/completions` and `from <model id>`, the matching display tag, and lamp rows `100`, `010`, or `001`. It then waits until cleanup with no lamp lit. `scripts/drive.sh replay --replay journeys/replay.json` drives every recorded run, including this leg. `scripts/record.sh gateway-agentgateway K02 --replay` films the trace. With the committed trace, `runSeconds()` is 91.6 s (9.6 s setup, 80.1 s body, 1.9 s cleanup).
+- **Recorded run.** [Replay](./replay.md) plays `TestK02WeightedSplit`. `scripts/replay-journey.mjs` writes the K02 leg of `journeys/replay.json`. It waits for each model in the order that model first answers in the trace, with the say line `POST http://llm.example/v1/chat/completions` and `from <model id>`, the matching display tag, and lamp rows `100`, `010`, or `001`. It then waits until cleanup with no lamp lit. `scripts/drive.sh replay --replay journeys/replay.json` drives every recorded run, including this leg. `scripts/record.sh gateway-agentgateway K02 --replay` films the trace. With the committed trace, `runSeconds()` is 88.5 s (5.0 s setup, 81.6 s body, 1.9 s cleanup).
 
 ## Gotchas
 

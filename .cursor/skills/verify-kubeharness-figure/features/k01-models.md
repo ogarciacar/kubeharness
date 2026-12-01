@@ -1,17 +1,17 @@
 # K01 models
 
-Under agentgateway only, the back post is one kronk Pod that serves three open-weight models. The post carries a display window and, in a column under it, three small lamps, each with its model's tag to its right: `QWEN3`, `SMOL2` and `GEMMA`, top to bottom. Each chat request the route sends to kronk lights the lamp of the model that answered, turns that lamp's tag bold and writes the same tag in the window. The lamps and tags stand where the post's vents and lower seam are in every other scenario. The bench has one backend, so the front post, its line, the diverter's `b` outlet, the gate valve and the tray are not drawn. The steps follow `TestK01Routing` in `examples/inference/k01_test.go`: one request per alias, a request to `/m/unknown/` that no rule matches, `/m/smol/` under a crossed route that sends it to Qwen, then `/m/smol/` again under the good route.
+Under agentgateway only, the back post is one kronk Pod that serves three open-weight models. The post carries a display window and, in a column under it, three small lamps, each with its model's tag on the left face and a running answer count on the right face at the same row: `QWEN3`, `SMOL2` and `GEMMA`, top to bottom. Each chat request the route sends to kronk lights the lamp of the model that answered, turns that lamp's tag and count bold, writes the same tag in the window, and increments that model's count. The lamps, tags and counts stand where the post's vents and lower seam are in every other scenario. The bench has one backend, so the front post, its line, the diverter's `b` outlet, the gate valve and the tray are not drawn. The steps follow `TestK01Routing` in `examples/inference/k01_test.go`: one request per alias, a request to `/m/unknown/` that no rule matches, `/m/smol/` under a crossed route that sends it to Qwen, then `/m/smol/` again under the good route.
 
 ## Sub-features
 
 - `route` shows `AwaitRoute llm RouteReady · three AgentgatewayBackends to Service default/kronk` with no lamp lit and a blank display.
 - `tags` labels the lamps `QWEN3`, `SMOL2`, `GEMMA` (`[data-model-label]`), in the order of `model.mjs` `REPLAY.K01.models`, for the whole run.
-- `lamps` lights one lamp per answer, in the same order: `/m/qwen/` lights lamp 0 with `QWEN3`, `/m/smol/` lamp 1 with `SMOL2`, `/m/gemma/` lamp 2 with `GEMMA`. The lit lamp's tag is bold in the lit colour, and no other tag is. Each request reaches the back post.
+- `lamps` lights one lamp per answer, in the same order: `/m/qwen/` lights lamp 0 with `QWEN3`, `/m/smol/` lamp 1 with `SMOL2`, `/m/gemma/` lamp 2 with `GEMMA`. The lit lamp's tag and count are bold in the lit colour, and no other tag or count is. Each request reaches the back post.
 - `unknown` stops `/m/unknown/` at the diverter, with no lamp lit, no bold tag and a blank display.
 - `crossed` shows `h.Apply(testdata/k01-route/crossed)`: `/m/smol/` lights the Qwen lamp with `QWEN3`, and the say line ends `rejected`.
 - `restored` shows `h.Apply(testdata/k01-route/good)`: `/m/smol/` lights the SmolLM2 lamp again.
 - `one-backend` hides the front post, its line, the diverter's `b` outlet, the gate valve and the tray, and brings them back in the next two-backend scenario.
-- `lamps-only-in-k01` draws the three lamps and their tags only while `.kh-bench` carries `data-models`, in place of the back post's vents and lower seam (`[data-unkeyed]`). Other scenarios show the vents and the seam, and no lamp or tag.
+- `lamps-only-in-k01` draws the three lamps, their tags and their counts only while `.kh-bench` carries `data-models`, in place of the back post's vents and lower seam (`[data-unkeyed]`). Other scenarios show the vents and the seam, and no lamp, tag or count.
 
 ## How to get to it (user POV)
 

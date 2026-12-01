@@ -5,16 +5,19 @@ import "slices"
 // Digests are those of each image's multi-arch index, so kubelet resolves the
 // node's platform. They were read with docker buildx imagetools inspect.
 //
-// v1.4.1 is the first release that watches TCPRoute as gateway.networking.k8s.io/v1,
-// which the Gateway API v1.6.1 standard channel serves. v1.0.x still watched
-// v1alpha2 and hung forever against standard-channel CRDs.
+// v1.4.1 was the first release that watches TCPRoute as
+// gateway.networking.k8s.io/v1, which the Gateway API v1.6.1 standard channel
+// serves. The pin tracks the current 1.7.x line (v1.7.0). From 1.7 the chart
+// defaults agentgatewayModels.enabled to true; AgentGateway pins it false so
+// the gateway examples stay on the models-off profile, and AgentGatewayModels
+// pins it true.
 const (
-	agentgatewayVersion   = "v1.4.1"
+	agentgatewayVersion   = "v1.7.0"
 	agentgatewayNamespace = "agentgateway-system"
 	agentgatewayRegistry  = "cr.agentgateway.dev"
 
-	agentgatewayControllerDigest = "sha256:8b9e2bbe65b6a4b2ed93acd4fd0ede11f1eb2cfa8495e2b67c2d890e7fce8cec"
-	agentgatewayProxyDigest      = "sha256:efd79355b89094a8225a9db465d9a01dc656b377f0bab458761b935a13231d29"
+	agentgatewayControllerDigest = "sha256:87c1363bf0cbc7fdb375866e592294114c8763097d2d0c9fc45fcb1fe00a4ab8"
+	agentgatewayProxyDigest      = "sha256:60216aafb03d37f94e952ff3d51d2f630a65b10ecaebdc0a864882f92610c45b"
 
 	// agentgatewayControllerImage is the image line the chart renders when
 	// controller.image.tag carries the digest. The chart's imageTag helper
@@ -31,6 +34,12 @@ const (
 	agentgatewayProxyImage = agentgatewayRegistry + "/agentgateway:" + agentgatewayVersion + "@" + agentgatewayProxyDigest
 )
 
+var agentgatewayControllerSet = []string{
+	"controller.image.registry=" + agentgatewayRegistry,
+	"controller.image.repository=controller",
+	"controller.image.tag=" + agentgatewayVersion + "@" + agentgatewayControllerDigest,
+}
+
 var agentgatewayPins = Pins{
 	GatewayAPI: gatewayAPI,
 	// The CRD chart ships only agentgateway.dev CRDs (AgentgatewayBackend,
@@ -39,7 +48,7 @@ var agentgatewayPins = Pins{
 	ControllerCRDs: Chart{
 		Ref:                 "oci://cr.agentgateway.dev/charts/agentgateway-crds",
 		Version:             agentgatewayVersion,
-		Digest:              "sha256:8fbdf62d1c2e095da0c5b197770cd711a8338354e9439f73aee32bb7a90eb980",
+		Digest:              "sha256:946b739c0fcda4d47a72d1589d184b6fd507772e733cbedf02789bafd0468064",
 		Release:             "agentgateway-crds",
 		Path:                "agentgateway/crds.yaml",
 		StripCELValidations: true,
@@ -47,14 +56,11 @@ var agentgatewayPins = Pins{
 	Controller: Chart{
 		Ref:       "oci://cr.agentgateway.dev/charts/agentgateway",
 		Version:   agentgatewayVersion,
-		Digest:    "sha256:0dfc88a2a3d6ae970a2ed987ceef4fbe51483af134e0eaa41bea0b223328c9d4",
+		Digest:    "sha256:40340d639e35206317c934e9af3e29575cf7c5377b2940679732baac6e108c15",
 		Release:   "agentgateway",
 		Namespace: agentgatewayNamespace,
-		Set: []string{
-			"controller.image.registry=" + agentgatewayRegistry,
-			"controller.image.repository=controller",
-			"controller.image.tag=" + agentgatewayVersion + "@" + agentgatewayControllerDigest,
-		},
+		Set: append(slices.Clone(agentgatewayControllerSet),
+			"agentgatewayModels.enabled=false"),
 		Path: "agentgateway/controller.yaml",
 	},
 	Class:      "agentgateway/class.yaml",
@@ -63,10 +69,12 @@ var agentgatewayPins = Pins{
 }
 
 // agentgatewayModelsPins differ from agentgatewayPins only in the controller
-// layer, which turns on the AgentgatewayModel API. v1.4.1 ships it off.
+// layer, which turns on the AgentgatewayModel API. The chart defaults that
+// flag to true from v1.7; both profiles set it explicitly.
 var agentgatewayModelsPins = func() Pins {
 	p := agentgatewayPins
-	p.Controller.Set = append(slices.Clone(p.Controller.Set), "agentgatewayModels.enabled=true")
+	p.Controller.Set = append(slices.Clone(agentgatewayControllerSet),
+		"agentgatewayModels.enabled=true")
 	p.Controller.Path = "agentgateway/controller-models.yaml"
 	return p
 }()

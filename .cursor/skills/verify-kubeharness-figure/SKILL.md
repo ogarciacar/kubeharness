@@ -107,7 +107,7 @@ For the K01 video, the recorded `TestK01Routing` run with both panels, run:
 .cursor/skills/verify-kubeharness-figure/scripts/record.sh gateway-agentgateway K01 --replay
 ```
 
-It films the 46.6 s replay in about two minutes and prints the path of `gateway-agentgateway-K01-replay.mp4` in a new run directory under `artifacts/`. The K02 video is the same command with `K02`. That replay is 91.6 s. The K03 video is `scripts/record.sh gateway-agentgateway-models K03 --replay`. That replay is 87.8 s.
+It films the 46.6 s replay in about two minutes and prints the path of `gateway-agentgateway-K01-replay.mp4` in a new run directory under `artifacts/`. The K02 video is the same command with `K02`. That replay is 134.8 s. The K03 video is `scripts/record.sh gateway-agentgateway-models K03 --replay`. That replay is 138.1 s.
 
 `--replay` films the replay page. `--speed S` adds `?speed=S`, which divides every hold. On the replay page `--setup N` adds `?setup=N` (setup plays `N` times faster, default 10, and `1` restores real time), `--body N` adds `?body=N` (the test body plays `N` times slower; the default is the scenario's own rate, 20 for G01, G02 and A01, 8 for K01 and 1 for G03, K02 and K03) and `--hold S` adds `?hold=S` (each body step holds at least `S` seconds, default 1.2). The file name gains `-replay`, `-xS`, `-setupN`, `-bodyN` and `-holdS`.
 

@@ -29,6 +29,7 @@ const plate = svg.querySelector('[data-part="plate"]');
 const mcp = svg.querySelector(".kh-mcp");
 const modelLamps = $$("[data-model]");
 const modelLabels = $$("[data-model-label]");
+const modelCounts = $$("[data-model-count]");
 const gateBody = svg.querySelector('[data-kh="gate"]');
 const divBody = svg.querySelector('[data-kh="div"]');
 const tray = svg.querySelector('[data-kh="tray"]');
@@ -116,15 +117,20 @@ function stepsFor(profile, scenario) {
   let lever = "none";
   let gateOpen = sc.gate;
   let shown = "";
+  const nModels = D.tags[scenario]?.length ?? 0;
+  let counts = nModels ? Array.from({ length: nModels }, () => 0) : undefined;
   for (const s of sc.steps) {
     if (s.lever) lever = s.lever;
     if (s.gate !== undefined) gateOpen = s.gate;
     if (s.display !== undefined) shown = s.display;
+    if (counts && Number.isInteger(s.model) && s.model >= 0) {
+      counts = counts.map((n, i) => (i === s.model ? n + 1 : n));
+    }
     const pulses = s.send ? Array.from({ length: s.burst ?? 1 }, (_, b) => ({ to: s.send, delay: b * 0.2 })) : [];
-    out.push({ ...s, lamp: 5, phase: "ready", cart: 0, show: true, installed: true, gate: gateOpen, lever, display: shown, test: true, pulses });
+    out.push({ ...s, lamp: 5, phase: "ready", cart: 0, show: true, installed: true, gate: gateOpen, lever, display: shown, counts, test: true, pulses });
   }
-  out.push({ lamp: 6, phase: "ready", cart: 1, show: false, installed: true, gate: gateOpen, lever: "none", hold: 2.2, say: "t.Cleanup · cluster deleted", final: true });
-  out.push({ lamp: -1, phase: "ready", cart: 1, show: false, installed: true, gate: gateOpen, lever: "none", hold: 1.2, say: "", final: true });
+  out.push({ lamp: 6, phase: "ready", cart: 1, show: false, installed: true, gate: gateOpen, lever: "none", hold: 2.2, say: "t.Cleanup · cluster deleted", final: true, counts });
+  out.push({ lamp: -1, phase: "ready", cart: 1, show: false, installed: true, gate: gateOpen, lever: "none", hold: 1.2, say: "", final: true, counts });
   return out;
 }
 
@@ -215,7 +221,7 @@ function enter(i, carry = 0) {
   });
   display.textContent = s.display ?? "";
   mcp.toggleAttribute("data-on", !!s.mcp);
-  showModel(s.model);
+  showModel(s.model, s.counts);
   sayEl.textContent = s.say ?? "";
   reportEl.textContent = s.report ?? reportLine(state.profile, state.scenario, s);
   if (plate && s.plate) plate.textContent = s.plate;
@@ -230,9 +236,14 @@ function enter(i, carry = 0) {
   if (state.frozen) settleNow();
 }
 
-function showModel(slot) {
+function showModel(slot, counts) {
   for (const el of modelLamps) el.toggleAttribute("data-on", +el.dataset.model === slot);
   for (const el of modelLabels) el.toggleAttribute("data-on", +el.dataset.modelLabel === slot);
+  for (const el of modelCounts) {
+    const i = +el.dataset.modelCount;
+    el.textContent = counts ? String(counts[i] ?? 0) : "";
+    el.toggleAttribute("data-on", i === slot);
+  }
 }
 
 function showClock(s) {

@@ -6,7 +6,7 @@ KubeHarness is a Go library for testing real Kubernetes platform behavior from `
 
 Use this guide to publish one model name and send 50% of chats to model 1, 30% to model 2, and 20% to model 3 through agentgateway's `AgentgatewayModel` API. You need no `HTTPRoute` and no `AgentgatewayBackend`. The last step proves the split with 100 requests.
 
-The figure plays a recorded `TestK03VirtualModelSplit` run. Each chat lights the lamp of the model named in the response. The GIF below is that replay at 4× speed. The [full-resolution MP4](https://github.com/ogarciacar/kubeharness/releases/download/figure-videos/K03-gateway-agentgateway-models-replay.mp4) is 87.8 seconds.
+The figure plays a recorded `TestK03VirtualModelSplit` run. Each chat lights the lamp of the model named in the response. The GIF below is that replay at 4× speed. The [full-resolution MP4](https://github.com/ogarciacar/kubeharness/releases/download/figure-videos/K03-gateway-agentgateway-models-replay.mp4) is 138.1 seconds.
 
 ![K03 virtual model weighted split replay](docs/figure/videos/K03-gateway-agentgateway-models-replay.gif)
 
@@ -26,11 +26,11 @@ You need the following:
 - Enough Docker memory for the kronk Pod and the Kind node. The kronk Pod requests 1 CPU and 2 GiB of memory, and its limit is 4 GiB.
 - Network access on the first run. The test builds the `kubeharness.local/kronk-k01:test` image from [`examples/inference/kronk`](examples/inference/kronk). The build downloads three GGUF files and checks each one against its sha256.
 
-agentgateway v1.4.1 turns the `AgentgatewayModel` API off by default. Install `kubeharness.AgentGatewayModels()` instead of `kubeharness.AgentGateway()`. That profile keeps the same agentgateway v1.4.1 pin on Gateway API v1.6.1 and sets `agentgatewayModels.enabled=true`, so the controller runs with `AGW_ENABLE_AGENTGATEWAY_MODELS=true`. Under `AgentGateway()`, a listener that allows `AgentgatewayModel` stays `ResolvedRefs=False` with reason `InvalidRouteKinds`.
+agentgateway v1.7.0 defaults the `AgentgatewayModel` API on. Install `kubeharness.AgentGatewayModels()` instead of `kubeharness.AgentGateway()` when a test needs that API. That profile keeps the same agentgateway v1.7.0 pin on Gateway API v1.6.1 and sets `agentgatewayModels.enabled=true`, so the controller runs with `AGW_ENABLE_AGENTGATEWAY_MODELS=true`. `AgentGateway()` pins the flag false so gateway examples stay on the models-off profile; under it, a listener that allows `AgentgatewayModel` stays `ResolvedRefs=False` with reason `InvalidRouteKinds`.
 
 ### Allow AgentgatewayModel on the listener
 
-List `HTTPRoute` and `AgentgatewayModel` under the listener `allowedRoutes.kinds`. The listener then accepts both kinds. The fixture is [`examples/inference/testdata/k03/gateway.yaml`](examples/inference/testdata/k03/gateway.yaml). The [serve a model guide](https://agentgateway.dev/docs/kubernetes/1.4.x/documentation/llm/models/serve/) shows this listener.
+List `HTTPRoute` and `AgentgatewayModel` under the listener `allowedRoutes.kinds`. The listener then accepts both kinds. The fixture is [`examples/inference/testdata/k03/gateway.yaml`](examples/inference/testdata/k03/gateway.yaml). The [serve a model guide](https://agentgateway.dev/docs/kubernetes/1.7.x/documentation/llm/models/serve/) shows this listener.
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -51,7 +51,7 @@ spec:
 
 ### Create three Internal models and one Public virtual
 
-Create three `Internal` `AgentgatewayModel` resources and one public virtual model named `split`. Each internal model uses the Custom provider. Its `backendRef` is Service `kronk` on port 11435, and its format is `Completions`. A transformation sets `model` to that model's GGUF id. `split` weights `qwen`, `smol`, and `gemma` at 50, 30, and 20 in `virtualModel.weighted.targets`. The fixture is [`examples/inference/testdata/k03/models.yaml`](examples/inference/testdata/k03/models.yaml). The [virtual models guide](https://agentgateway.dev/docs/kubernetes/1.4.x/documentation/llm/models/virtual/) shows these weighted targets.
+Create three `Internal` `AgentgatewayModel` resources and one public virtual model named `split`. Each internal model uses the Custom provider. Its `backendRef` is Service `kronk` on port 11435, and its format is `Completions`. A transformation sets `model` to that model's GGUF id. `split` weights `qwen`, `smol`, and `gemma` at 50, 30, and 20 in `virtualModel.weighted.targets`. The fixture is [`examples/inference/testdata/k03/models.yaml`](examples/inference/testdata/k03/models.yaml). The [virtual models guide](https://agentgateway.dev/docs/kubernetes/1.7.x/documentation/llm/models/virtual/) shows these weighted targets.
 
 ```yaml
 apiVersion: agentgateway.dev/v1alpha1

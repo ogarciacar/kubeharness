@@ -288,7 +288,7 @@ function leverArm(deg) {
 
 const MODEL_TAGS = Object.fromEntries(Object.entries(M.REPLAY).filter(([, r]) => r.models).map(([id, r]) => [id, Object.values(r.models).map((m) => m.tag)]));
 const MODEL_LAMPS = Math.max(0, ...Object.values(MODEL_TAGS).map((tags) => tags.length));
-const KEY = { lamp: 7.5, tag: 11.5, pitch: 7, size: 6, cap: 0.73 };
+const KEY = { lamp: 7.5, tag: 11.5, count: 8, pitch: 7, size: 6, cap: 0.73 };
 const BEVEL = 0.8;
 function modelLamps(name, plan, rows) {
   const x = plan.x + KEY.lamp;
@@ -312,9 +312,14 @@ function backend(name, plan, z0, { display = false, part, models = false } = {})
   const seams = unkeyed(Ln(k.sideSeam(plan, z0 + 12, P, 4), { tone: "faint" })) + Ln(k.sideSeam(plan, POST_TOP - 8, P, 4), { tone: "faint" });
   let face = "";
   if (display) {
+    const labelY = (z) => ((KEY.size * KEY.cap) / 2 - z).toFixed(2);
     const m = k.sideMatrix([0, plan.y + plan.d], 0, P, "left");
-    const tags = rows.map((z, i) => `<text data-model-label="${i}" x="${plan.x + KEY.tag}" y="${((KEY.size * KEY.cap) / 2 - z).toFixed(2)}" font-size="${KEY.size}"></text>`).join("");
-    face = `<g transform="${m}"><clipPath id="kh-win"><rect x="${win.x}" y="${win.y}" width="${win.w}" height="${win.h}" rx="1.2"/></clipPath><rect class="kh-window" x="${win.x}" y="${win.y}" width="${win.w}" height="${win.h}" rx="1.2"/><g clip-path="url(#kh-win)"><text class="kh-digits" data-part="display" x="${win.x + win.w - 2}" y="${win.y + win.h - 2}" text-anchor="end" font-size="6.6"></text></g>${tags}</g>`;
+    const tags = rows.map((z, i) => `<text data-model-label="${i}" x="${plan.x + KEY.tag}" y="${labelY(z)}" font-size="${KEY.size}"></text>`).join("");
+    const left = `<g transform="${m}"><clipPath id="kh-win"><rect x="${win.x}" y="${win.y}" width="${win.w}" height="${win.h}" rx="1.2"/></clipPath><rect class="kh-window" x="${win.x}" y="${win.y}" width="${win.w}" height="${win.h}" rx="1.2"/><g clip-path="url(#kh-win)"><text class="kh-digits" data-part="display" x="${win.x + win.w - 2}" y="${win.y + win.h - 2}" text-anchor="end" font-size="6.6"></text></g>${tags}</g>`;
+    // Right face: same Z rows as the tags; local +x runs -y from the front-right corner.
+    const mr = k.sideMatrix([plan.x + plan.w, plan.y + plan.d], 0, P, "right");
+    const counts = rows.map((z, i) => `<text data-model-count="${i}" x="${KEY.count}" y="${labelY(z)}" text-anchor="start" font-size="${KEY.size}"></text>`).join("");
+    face = left + (models ? `<g transform="${mr}">${counts}</g>` : "");
   }
   const vents = unkeyed(ventSlots(plan.y + plan.d, plan.x + 8, plan.x + 28, z0 + 26, z0 + 15, 6));
   slab(`${name}.body`, plan, z0 + 4, POST_TOP - z0 - 4, { tone: "mid" }, { bevel: BEVEL, inner: seams, extra: face + vents + Ln(k.planOutline(k.insetPlan(plan, 3), POST_TOP, P), { tone: "faint" }), attrs: named(part) });
