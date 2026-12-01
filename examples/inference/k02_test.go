@@ -12,6 +12,7 @@ import (
 const k02Requests = 100
 
 func TestK02WeightedSplit(t *testing.T) {
+	split := loadSplit(t)
 	h := kubeharness.New(t)
 	gc := h.InstallGateway(kubeharness.AgentGateway())
 	loadKronk(t, h)
@@ -22,7 +23,7 @@ func TestK02WeightedSplit(t *testing.T) {
 	gw := gc.Gateway("edge")
 	gw.AwaitRoute("llm", kubeharness.RouteReady)
 	k.await(t, gw, completion(t, "/v1/chat/completions", "split"), func(o observed) error {
-		_, err := o.answeredByOne(k02Split)
+		_, err := o.answeredByOne(split)
 		return err
 	})
 
@@ -39,15 +40,15 @@ func TestK02WeightedSplit(t *testing.T) {
 		if err != nil {
 			t.Fatalf("request %d of %d: %v", i, k02Requests, err)
 		}
-		m, err := o.answeredByOne(k02Split)
+		m, err := o.answeredByOne(split)
 		if err != nil {
 			t.Fatalf("request %d of %d: %v", i, k02Requests, err)
 		}
 		got[m]++
 		t.Logf("request %d of %d answered by %s", i, k02Requests, m.alias)
 	}
-	t.Logf("split: %s", tally(k02Split, got))
-	if err := checkSplit(k02Split, got); err != nil {
+	t.Logf("split: %s", tally(split, got))
+	if err := checkSplit(split, got); err != nil {
 		t.Fatal(err)
 	}
 }
