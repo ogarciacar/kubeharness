@@ -82,6 +82,10 @@
   "ArrowRight"
  ],
  [
+  "key",
+  "ArrowRight"
+ ],
+ [
   "until",
   "document.querySelector('.kh-stage').dataset.scenario==='G01'",
   5000

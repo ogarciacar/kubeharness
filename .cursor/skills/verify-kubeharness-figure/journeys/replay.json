@@ -2540,5 +2540,277 @@
  [
   "eval",
   "document.querySelector('[data-report]').textContent"
+ ],
+ [
+  "click",
+  "button[data-profile=\"gateway-agentgateway-models\"]"
+ ],
+ [
+  "click",
+  "button[data-scenario=\"K03\"]"
+ ],
+ [
+  "until",
+  "document.querySelector('.kh-stage').dataset.scenario === 'K03' && document.querySelector('.kh-stage').dataset.profile === 'gateway-agentgateway-models'",
+  2000
+ ],
+ [
+  "until",
+  "document.querySelector('[data-corner=\"hint\"]').innerText === 'TestK03VirtualModelSplit' && document.querySelector('[data-corner=\"fig\"]').innerText === 'Replay'",
+  2000
+ ],
+ [
+  "eval",
+  "document.querySelector('[data-corner=\"fig\"]').innerText + ' · ' + document.querySelector('[data-corner=\"hint\"]').innerText"
+ ],
+ [
+  "until",
+  "document.querySelector('.kh-names-k').innerText === 'K8S OBJECTS'",
+  1000
+ ],
+ [
+  "until",
+  "document.querySelector('[data-corner=\"hint\"]').getBoundingClientRect().right < document.querySelector('[data-corner=\"readout\"]').getBoundingClientRect().left",
+  1000
+ ],
+ [
+  "eval",
+  "JSON.stringify(kubeharnessFigure.state())"
+ ],
+ [
+  "eval",
+  "[...document.querySelectorAll('.kh-controls button')].map((b) => (b.dataset.scenario ?? b.dataset.profile ?? 'tour') + (b.disabled ? ':disabled' : ':on')).join(' ')"
+ ],
+ [
+  "until",
+  "document.querySelector('[data-part=\"plate\"]').textContent === 'kh-159338ca3450-1'",
+  5000
+ ],
+ [
+  "eval",
+  "document.querySelector('[data-part=\"plate\"]').textContent"
+ ],
+ [
+  "until",
+  "[...document.querySelectorAll('[data-model-label]')].filter((l) => getComputedStyle(l).display !== 'none').map((l) => l.textContent).join(',') === 'QWEN3,SMOL2,GEMMA' && document.querySelectorAll('[data-unkeyed]').length > 0 && [...document.querySelectorAll('[data-unkeyed]')].filter((el) => getComputedStyle(el).display !== 'none').length === 0",
+  1000
+ ],
+ [
+  "eval",
+  "'lamp tags ' + [...document.querySelectorAll('[data-model-label]')].filter((l) => getComputedStyle(l).display !== 'none').map((l) => l.textContent).join(',') + ' · vents shown ' + [...document.querySelectorAll('[data-unkeyed]')].filter((el) => getComputedStyle(el).display !== 'none').length + ' of ' + document.querySelectorAll('[data-unkeyed]').length"
+ ],
+ [
+  "until",
+  "document.querySelector('[data-corner=\"readout\"]').innerText === 'PINNED\\nGateway API v1.6.1 · agentgateway v1.4.1\\nCLUSTER\\nkind v0.33.0 · k8s v1.37.0'",
+  1000
+ ],
+ [
+  "eval",
+  "document.querySelector('[data-corner=\"readout\"]').innerText"
+ ],
+ [
+  "until",
+  "[...document.querySelectorAll('.kh-checks[data-on] [data-check]')].map((r) => r.textContent).join(' | ') === \"AwaitResponse POST /v1/chat/completions\"",
+  1000
+ ],
+ [
+  "until",
+  "[...document.querySelectorAll('.kh-checks[data-on] [data-check]')].map((r) => r.dataset.s).join(',') === 'wait' && document.querySelector('[data-verdict]').textContent === 'RUNNING'",
+  2000
+ ],
+ [
+  "eval",
+  "[...document.querySelectorAll('.kh-checks[data-on] [data-check]')].map((r) => r.textContent).join(' | ') + ' · ' + [...document.querySelectorAll('.kh-checks[data-on] [data-check]')].map((r) => r.dataset.s).join(',') + ' · ' + document.querySelector('[data-verdict]').textContent"
+ ],
+ [
+  "until",
+  "/^\\d\\d:\\d\\d\\.\\d{3}$/.test(document.querySelector('[data-elapsed]').textContent) && ((t) => +t.slice(0, 2) * 60 + +t.slice(3))(document.querySelector('[data-elapsed]').textContent) < 2",
+  1000
+ ],
+ [
+  "until",
+  "[...document.querySelectorAll('.kh-groups[data-on] .kh-group-head')].map((h) => [...h.querySelectorAll('.kh-kind, .kh-name')].filter((e) => getComputedStyle(e).visibility !== 'hidden').map((e) => e.textContent).join(' ')).join(' | ') === 'Gateway | AgentgatewayModel | Service'",
+  60000
+ ],
+ [
+  "eval",
+  "[...document.querySelectorAll('.kh-groups[data-on] .kh-group-head')].map((h) => [...h.querySelectorAll('.kh-kind, .kh-name')].filter((e) => getComputedStyle(e).visibility !== 'hidden').map((e) => e.textContent).join(' ')).join(' | ')"
+ ],
+ [
+  "until",
+  "((text) => text.replace(/\\bPOST (?=\\/|https?:\\/\\/)/g, \"\").match(/cartridge|diverter|gate valve|\\bposts?\\b|\\btray\\b/gi) ?? [])(document.querySelector('.kh-names').textContent).length === 0",
+  1000
+ ],
+ [
+  "eval",
+  "[...document.querySelectorAll('[data-pin]')].filter((p) => !p.hasAttribute('data-off')).map((p) => p.dataset.pin + '=' + p.textContent + (p.hasAttribute('data-on') ? '*' : '')).join(',') + ' · lit parts ' + [...document.querySelectorAll('[data-named][data-touched]')].map((p) => p.dataset.named).join(',')"
+ ],
+ [
+  "eval",
+  "kubeharnessFigure.steps().filter((s) => s.say.includes('Pod agentgateway-system/agentgateway-69b9c68d6-9jdd7')).map((s) => s.index + ': ' + s.say).join(' | ')"
+ ],
+ [
+  "until",
+  "document.querySelector('.kh-stage').dataset.phase === 'test'",
+  60000
+ ],
+ [
+  "shot",
+  "replay-agw-models-K03-install.png"
+ ],
+ [
+  "eval",
+  "'card height ' + Math.round(document.querySelector('.iso-plate').getBoundingClientRect().height)"
+ ],
+ [
+  "until",
+  "Math.round(document.querySelector('.iso-plate').getBoundingClientRect().height) === 625",
+  1000
+ ],
+ [
+  "until",
+  "document.querySelector('.kh-groups[data-on] [data-obj=\"Pod/default/kronk-78998884f7-2blbp\"]').dataset.state === 'present' && document.querySelector('.kh-groups[data-on] [data-obj=\"Pod/default/kronk-78998884f7-2blbp\"]').textContent.includes('default/kronk-78998884f7-2blbp')",
+  60000
+ ],
+ [
+  "eval",
+  "document.querySelector('.kh-groups[data-on] [data-obj=\"Pod/default/kronk-78998884f7-2blbp\"]').textContent"
+ ],
+ [
+  "until",
+  "document.querySelector('.kh-groups[data-on] [data-obj=\"AgentgatewayModel/default/split\"]').querySelector('.kh-api')?.textContent === 'agentgateway.dev/v1alpha1' && getComputedStyle(document.querySelector('.kh-groups[data-on] [data-obj=\"AgentgatewayModel/default/split\"]').querySelector('.kh-api')).visibility === 'visible'",
+  60000
+ ],
+ [
+  "eval",
+  "[...document.querySelectorAll('.kh-groups[data-on] [data-obj]')].filter((r) => r.querySelector('.kh-api') && getComputedStyle(r.querySelector('.kh-api')).visibility === 'visible').map((r) => r.dataset.obj + ' ' + r.querySelector('.kh-api').textContent).join(' | ')"
+ ],
+ [
+  "until",
+  "[...document.querySelectorAll('.kh-groups[data-on] .kh-group-head')].map((h) => [...h.querySelectorAll('.kh-kind, .kh-name')].filter((e) => getComputedStyle(e).visibility !== 'hidden').map((e) => e.textContent).join(' ')).join(' | ') === 'Gateway default/edge | AgentgatewayModel default/split | Service default/kronk'",
+  60000
+ ],
+ [
+  "until",
+  "document.querySelector('.kh-bench').hasAttribute('data-models') && document.querySelector('.kh-bench').hasAttribute('data-one-backend')",
+  1000
+ ],
+ [
+  "until",
+  "document.querySelector('[data-say]').textContent.includes('POST http://llm.example/v1/chat/completions') && document.querySelector('[data-say]').textContent.includes('from unsloth/Qwen3-0.6B-Q8_0') && document.querySelector('[data-part=\"display\"]').textContent === 'QWEN3' && [...document.querySelectorAll('[data-model]')].map((l) => (l.hasAttribute('data-on') ? 1 : 0)).join('') === '100' && [...document.querySelectorAll('[data-model-label]')].map((l) => (getComputedStyle(l).fontWeight === '700' ? 1 : 0)).join('') === '100'",
+  180000
+ ],
+ [
+  "shot",
+  "replay-agw-models-K03-qwen.png"
+ ],
+ [
+  "eval",
+  "document.querySelector('[data-say]').textContent"
+ ],
+ [
+  "eval",
+  "'model lamps ' + [...document.querySelectorAll('[data-model]')].map((l) => (l.hasAttribute('data-on') ? 1 : 0)).join('') + ' · bold tags ' + [...document.querySelectorAll('[data-model-label]')].map((l) => (getComputedStyle(l).fontWeight === '700' ? 1 : 0)).join('') + ' · display ' + document.querySelector('[data-part=\"display\"]').textContent"
+ ],
+ [
+  "until",
+  "document.querySelector('[data-say]').textContent.includes('POST http://llm.example/v1/chat/completions') && document.querySelector('[data-say]').textContent.includes('from bartowski/SmolLM2-135M-Instruct-Q8_0') && document.querySelector('[data-part=\"display\"]').textContent === 'SMOL2' && [...document.querySelectorAll('[data-model]')].map((l) => (l.hasAttribute('data-on') ? 1 : 0)).join('') === '010' && [...document.querySelectorAll('[data-model-label]')].map((l) => (getComputedStyle(l).fontWeight === '700' ? 1 : 0)).join('') === '010'",
+  180000
+ ],
+ [
+  "shot",
+  "replay-agw-models-K03-smol.png"
+ ],
+ [
+  "eval",
+  "document.querySelector('[data-say]').textContent"
+ ],
+ [
+  "eval",
+  "'model lamps ' + [...document.querySelectorAll('[data-model]')].map((l) => (l.hasAttribute('data-on') ? 1 : 0)).join('') + ' · bold tags ' + [...document.querySelectorAll('[data-model-label]')].map((l) => (getComputedStyle(l).fontWeight === '700' ? 1 : 0)).join('') + ' · display ' + document.querySelector('[data-part=\"display\"]').textContent"
+ ],
+ [
+  "until",
+  "document.querySelector('[data-say]').textContent.includes('POST http://llm.example/v1/chat/completions') && document.querySelector('[data-say]').textContent.includes('from ggml-org/gemma-3-270m-it-Q8_0') && document.querySelector('[data-part=\"display\"]').textContent === 'GEMMA' && [...document.querySelectorAll('[data-model]')].map((l) => (l.hasAttribute('data-on') ? 1 : 0)).join('') === '001' && [...document.querySelectorAll('[data-model-label]')].map((l) => (getComputedStyle(l).fontWeight === '700' ? 1 : 0)).join('') === '001'",
+  180000
+ ],
+ [
+  "shot",
+  "replay-agw-models-K03-gemma.png"
+ ],
+ [
+  "eval",
+  "document.querySelector('[data-say]').textContent"
+ ],
+ [
+  "eval",
+  "'model lamps ' + [...document.querySelectorAll('[data-model]')].map((l) => (l.hasAttribute('data-on') ? 1 : 0)).join('') + ' · bold tags ' + [...document.querySelectorAll('[data-model-label]')].map((l) => (getComputedStyle(l).fontWeight === '700' ? 1 : 0)).join('') + ' · display ' + document.querySelector('[data-part=\"display\"]').textContent"
+ ],
+ [
+  "until",
+  "['cleanup', 'off'].includes(document.querySelector('.kh-stage').dataset.phase) && document.querySelector('[data-part=\"display\"]').textContent === '' && [...document.querySelectorAll('[data-model]')].map((l) => (l.hasAttribute('data-on') ? 1 : 0)).join('') === '000' && [...document.querySelectorAll('[data-model-label]')].map((l) => (getComputedStyle(l).fontWeight === '700' ? 1 : 0)).join('') === '000'",
+  180000
+ ],
+ [
+  "eval",
+  "document.querySelector('[data-say]').textContent"
+ ],
+ [
+  "eval",
+  "'model lamps ' + [...document.querySelectorAll('[data-model]')].map((l) => (l.hasAttribute('data-on') ? 1 : 0)).join('') + ' · bold tags ' + [...document.querySelectorAll('[data-model-label]')].map((l) => (getComputedStyle(l).fontWeight === '700' ? 1 : 0)).join('') + ' · display ' + document.querySelector('[data-part=\"display\"]').textContent"
+ ],
+ [
+  "until",
+  "document.querySelector('.kh-stage').dataset.phase === 'off' && document.querySelector('[data-report]').textContent === 'kubeharness cluster=kh-159338ca3450-1 phase=ready cause=ok cleanup=succeeded remaining=0 create=9.1s ready=17.3s delete=730ms profile=gateway-agentgateway-models install=6.2s'",
+  60000
+ ],
+ [
+  "until",
+  "[...document.querySelectorAll('.kh-checks[data-on] [data-check]')].map((r) => r.dataset.s).join(',') === 'pass' && [...document.querySelectorAll('.kh-checks[data-on] [data-check]')].map((r) => ((el) => { const bg = getComputedStyle(el).backgroundColor; const probe = (v) => { const e = document.createElement('i'); e.style.background = `var(--anatomy-${v})`; el.appendChild(e); const c = getComputedStyle(e).backgroundColor; e.remove(); return c; }; return ['green', 'red'].find((v) => probe(v) === bg) ?? 'none'; })(r.querySelector('.kh-box'))).join(',') === 'green'",
+  1000
+ ],
+ [
+  "until",
+  "document.querySelector('[data-verdict]').textContent === 'PASS' && ((el) => { const bg = getComputedStyle(el).backgroundColor; const probe = (v) => { const e = document.createElement('i'); e.style.background = `var(--anatomy-${v})`; el.appendChild(e); const c = getComputedStyle(e).backgroundColor; e.remove(); return c; }; return ['green', 'red'].find((v) => probe(v) === bg) ?? 'none'; })(document.querySelector('[data-verdict]')) === 'green'",
+  1000
+ ],
+ [
+  "eval",
+  "[...document.querySelectorAll('.kh-checks[data-on] [data-check]')].map((r) => r.dataset.s).join(',') + ' · ' + [...document.querySelectorAll('.kh-checks[data-on] [data-check]')].map((r) => ((el) => { const bg = getComputedStyle(el).backgroundColor; const probe = (v) => { const e = document.createElement('i'); e.style.background = `var(--anatomy-${v})`; el.appendChild(e); const c = getComputedStyle(e).backgroundColor; e.remove(); return c; }; return ['green', 'red'].find((v) => probe(v) === bg) ?? 'none'; })(r.querySelector('.kh-box'))).join(',') + ' · ' + document.querySelector('[data-verdict]').textContent"
+ ],
+ [
+  "until",
+  "((t) => +t.slice(0, 2) * 60 + +t.slice(3))(document.querySelector('[data-elapsed]').textContent) > kubeharnessFigure.runSeconds() - 3 && ((t) => +t.slice(0, 2) * 60 + +t.slice(3))(document.querySelector('[data-elapsed]').textContent) <= kubeharnessFigure.runSeconds()",
+  1000
+ ],
+ [
+  "eval",
+  "document.querySelector('[data-elapsed]').textContent + ' of ' + kubeharnessFigure.runSeconds().toFixed(3) + ' s'"
+ ],
+ [
+  "until",
+  "[...document.querySelectorAll('[data-lamp]')].map((l) => (l.hasAttribute('data-on') ? 'on' : l.hasAttribute('data-fail') ? 'fail' : l.hasAttribute('data-done') ? 'done' : '-')).join(',') === 'done,done,done,done,done,done,done'",
+  1000
+ ],
+ [
+  "eval",
+  "[...document.querySelectorAll('[data-lamp]')].map((l) => (l.hasAttribute('data-on') ? 'on' : l.hasAttribute('data-fail') ? 'fail' : l.hasAttribute('data-done') ? 'done' : '-')).join(',')"
+ ],
+ [
+  "shot",
+  "replay-agw-models-K03-off.png"
+ ],
+ [
+  "eval",
+  "'card height ' + Math.round(document.querySelector('.iso-plate').getBoundingClientRect().height)"
+ ],
+ [
+  "until",
+  "Math.round(document.querySelector('.iso-plate').getBoundingClientRect().height) === 625",
+  1000
+ ],
+ [
+  "eval",
+  "document.querySelector('[data-report]').textContent"
  ]
 ]

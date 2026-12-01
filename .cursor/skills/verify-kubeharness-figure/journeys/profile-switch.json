@@ -52,5 +52,36 @@
  [
   "eval",
   "JSON.stringify(kubeharnessFigure.state())"
+ ],
+ [
+  "click",
+  "button[data-profile=\"gateway-agentgateway-models\"]"
+ ],
+ [
+  "until",
+  "document.querySelector('.kh-stage').dataset.profile==='gateway-agentgateway-models' && document.querySelector('.kh-stage').dataset.scenario==='K03'",
+  5000
+ ],
+ [
+  "until",
+  "document.querySelector('.kh-stage').dataset.step==='6'",
+  30000
+ ],
+ [
+  "shot",
+  "profile-agentgateway-models.png"
+ ],
+ [
+  "eval",
+  "document.querySelector('.kh-bench').dataset.profile"
+ ],
+ [
+  "key",
+  "p"
+ ],
+ [
+  "until",
+  "document.querySelector('.kh-stage').dataset.profile==='gateway-agentgateway-models' && document.querySelector('.kh-stage').dataset.scenario==='K03' && document.querySelector('.kh-stage').dataset.step==='0'",
+  5000
  ]
 ]

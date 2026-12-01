@@ -26,7 +26,7 @@ Preconditions:
 - **Sum.** At step 9 the journey waits for `[data-post="postA"][data-on]`. The say eval reads `tools/call sum(40,2) = 42`, and the display eval reads `42`. `a01-sum-42.png` shows `42` in the window on the post's front face.
 - **One backend.** Before that shot, the journey waits `until` none of the `postB.*`, `gate.*`, `div.b`, `tray` and line `b` parts is shown, so a broken hide rule fails the drive. The eval after it reads `hidden parts shown 0 of 19`. `a01-sum-42.png` shows one line from the diverter to the back post, and no front post, valve or tray.
 - **Report.** At `off` the report eval reads `kubeharness phase=ready cause=ok cleanup=succeeded remaining=0 profile=gateway-agentgateway install=6.2s`.
-- **Back to two backends.** After `off` the journey presses `ArrowRight` three times. The scenario becomes `K01`, then `K02`, then `G01`. K01 and K02 each have one backend. The journey waits `until` every one of those parts is shown again, the eval reads `hidden parts shown 19 of 19`, and `a01-then-g01.png` shows the front post, valve and tray again.
+- **Back to two backends.** After `off` the journey presses `ArrowRight` four times. The scenario becomes `K01`, then `K02`, then `K03`, then `G01`. K01, K02, and K03 each have one backend. The journey waits `until` every one of those parts is shown again, the eval reads `hidden parts shown 19 of 19`, and `a01-then-g01.png` shows the front post, valve and tray again.
 - **Video.** `scripts/record.sh gateway-agentgateway A01` films the whole run.
 
 ## Gotchas

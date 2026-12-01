@@ -313,6 +313,35 @@ for (const r of of("K02")) {
   assert.ok(!pulsesOf(r.steps).includes("b"), `${r.name}: no pulse travels to the hidden post b`);
 }
 
+// K03: testdata/k03/models.yaml virtual model split, weights 50/30/20.
+// TestK03VirtualModelSplit in k03_test.go. No HTTPRoute and no AgentgatewayBackend.
+for (const r of of("K03")) {
+  const models = r.facts.models;
+  const ids = Object.keys(models);
+  assert.equal(r.profile, "gateway-agentgateway-models", `${r.name}: the profile is gateway-agentgateway-models`);
+  assert.equal(BACKENDS.K03.b, null, `${r.name}: one backend, the kronk post`);
+  assert.equal(r.facts.weights, null, `${r.name}: the lever follows the path, not a weight directory`);
+  assert.equal(r.steps.at(-1).verdict, "PASS", `${r.name}: the recorded run passed (report cause=ok)`);
+  assert.ok(r.steps.some((s) => s.say.includes("kubeharness.AgentGatewayModels()")), `${r.name}: the install say names AgentGatewayModels()`);
+  assert.deepEqual(headsOf(r), ["Gateway default/edge", "AgentgatewayModel default/split", "Service default/kronk"], `${r.name}: the three group headings`);
+  assert.deepEqual(rowsOn(r, "a"), ["AgentgatewayModel default/gemma", "AgentgatewayModel default/qwen", "AgentgatewayModel default/smol", "Service default/kronk", ...podsOf(r, "a")].sort(), `${r.name}: the three internal models, kronk's Service and its Pod on post a`);
+  assert.ok(!r.objects.some((o) => o.kind === "HTTPRoute" || o.kind === "AgentgatewayBackend"), `${r.name}: the panel lists AgentgatewayModel objects, not an HTTPRoute or an AgentgatewayBackend`);
+  const answered = answeredIds(r.lines);
+  for (const id of answered) assert.ok(id in models, `${r.name}: a response names ${id}, which is not a key of REPLAY.K03.models`);
+  for (const id of ids) assert.ok(answered.includes(id), `${r.name}: ${id} answers at least once`);
+  const pulsed = r.steps.filter((s) => s.pulses.length);
+  for (const s of pulsed) {
+    const id = ids.find((k) => s.say.includes(`from ${k}`));
+    assert.ok(id, `${r.name}: step at ${s.at} names the model that answered (${s.say})`);
+    assert.equal(s.model, ids.indexOf(id), `${r.name}: step at ${s.at} lights the lamp of ${id}`);
+    assert.equal(s.display, models[id].tag, `${r.name}: step at ${s.at} displays ${models[id].tag}`);
+    assert.equal(s.lever, "a", `${r.name}: step at ${s.at} leaves the lever on kronk`);
+    assert.ok(s.pulses.every((p) => p.to === "a"), `${r.name}: step at ${s.at} sends every pulse to kronk`);
+  }
+  assert.deepEqual([...new Set(pulsed.map((s) => s.model))].sort(), ids.map((_, i) => i), `${r.name}: every model lamp lights`);
+  assert.ok(!pulsesOf(r.steps).includes("b"), `${r.name}: no pulse travels to the hidden post b`);
+}
+
 execFileSync(process.execPath, ["build.mjs", "--traces", dir], { cwd: fig });
 const html = readFileSync(`${fig}kubeharness-replay.html`, "utf8");
 const keysProbe = (r) => `Array.from({ length: ${r.steps.length} }, (_, step) => {

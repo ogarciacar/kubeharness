@@ -72,17 +72,33 @@ const TOUR = [
   ["gateway-agentgateway", "A01"],
   ["gateway-agentgateway", "K01"],
   ["gateway-agentgateway", "K02"],
+  ["gateway-agentgateway-models", "K03"],
   ["gateway-agentgateway", "G02"],
   ["gateway-agentgateway", "G03"],
 ];
 
-const ctor = { "gateway-api": "EnvoyGateway()", "gateway-agentgateway": "AgentGateway()" };
+const ctor = { "gateway-api": "EnvoyGateway()", "gateway-agentgateway": "AgentGateway()", "gateway-agentgateway-models": "AgentGatewayModels()" };
 
 const scenariosOf = (profile) => M.PROFILES[profile].scenarios.filter((s) => !REPLAY || REPLAY[profile]?.[s]);
+const holdersOf = (scenario) => Object.keys(M.PROFILES).filter((p) => scenariosOf(p).includes(scenario));
+const shares = (a, b) => M.PROFILES[a].scenarios.some((s) => M.PROFILES[b].scenarios.includes(s));
 
 function profileFor(profile, scenario) {
-  const holders = Object.keys(M.PROFILES).filter((p) => M.PROFILES[p].scenarios.includes(scenario));
+  const holders = holdersOf(scenario);
   return holders.length === 1 ? holders[0] : profile;
+}
+
+// prefer "scenario" keeps the scenario and moves to a profile that lists it.
+// prefer "profile" keeps the profile and moves to its first scenario, except
+// that a profile which shares a scenario with the sole holder of the current
+// one restarts that holder. Envoy Gateway clicked during K01 stays on
+// agentgateway. agentgateway models, which shares nothing with it, opens K03.
+function resolve(profile, scenario, prefer) {
+  if (scenariosOf(profile).includes(scenario)) return { profile, scenario };
+  const holders = holdersOf(scenario);
+  const sole = holders.length === 1 ? holders[0] : null;
+  if (prefer === "profile" && !(sole && sole !== profile && shares(profile, sole))) return { profile, scenario: scenariosOf(profile)[0] };
+  return { profile: sole ?? holders[0], scenario };
 }
 
 function stepsFor(profile, scenario) {
@@ -381,9 +397,8 @@ new IntersectionObserver((entries) => {
   if (visible) run();
 }, { rootMargin: "120px 0px" }).observe(stage);
 
-function select(profile, scenario, { step } = {}) {
-  profile = profileFor(profile, scenario);
-  if (!scenariosOf(profile).includes(scenario)) scenario = scenariosOf(profile)[0];
+function select(profile, scenario, { step, prefer } = {}) {
+  ({ profile, scenario } = resolve(profile, scenario, prefer ?? "scenario"));
   state.touring = false;
   begin(profile, scenario);
   if (step !== undefined) {
@@ -392,7 +407,7 @@ function select(profile, scenario, { step } = {}) {
   }
 }
 
-document.querySelectorAll("button[data-profile]").forEach((b) => b.addEventListener("click", () => { state.frozen = false; select(b.dataset.profile, state.scenario); run(); }));
+document.querySelectorAll("button[data-profile]").forEach((b) => b.addEventListener("click", () => { state.frozen = false; select(b.dataset.profile, state.scenario, { prefer: "profile" }); run(); }));
 document.querySelectorAll("button[data-scenario]").forEach((b) => b.addEventListener("click", () => { state.frozen = false; select(state.profile, b.dataset.scenario); run(); }));
 document.querySelector("[data-tour]").addEventListener("click", () => {
   state.frozen = false;
@@ -408,10 +423,10 @@ stage.addEventListener("keydown", (event) => {
   if (event.key === "ArrowRight") to = keys[(i + 1) % keys.length];
   if (event.key === "ArrowLeft") to = keys[(i + keys.length - 1) % keys.length];
   if (event.key === "p") {
-    const other = state.profile === "gateway-api" ? "gateway-agentgateway" : "gateway-api";
-    if (REPLAY && !REPLAY[other]) return;
+    const holders = holdersOf(state.scenario);
+    const next = holders[(Math.max(0, holders.indexOf(state.profile)) + 1) % holders.length];
     state.frozen = false;
-    select(other, state.scenario);
+    select(next, state.scenario, { prefer: "profile" });
     run();
     return;
   }

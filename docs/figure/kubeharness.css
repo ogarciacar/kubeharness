@@ -16,7 +16,7 @@
 [data-kh="gate"][data-block]>.iso-solid>.iso-top,[data-kh="div"][data-block]>.iso-solid>.iso-top{fill:var(--anatomy-lit-top)}
 [data-kh="tray"][data-on]>.iso-solid>.iso-edge{stroke:var(--anatomy-hi)}
 .kh-bench [data-variant]{display:none}
-.kh-bench[data-profile="gateway-api"] [data-variant="gateway-api"],.kh-bench[data-profile="gateway-agentgateway"] [data-variant="gateway-agentgateway"]{display:inline}
+.kh-bench[data-profile="gateway-api"] [data-variant="gateway-api"],.kh-bench[data-profile="gateway-agentgateway"] [data-variant="gateway-agentgateway"],.kh-bench[data-profile="gateway-agentgateway-models"] [data-variant="gateway-agentgateway"]{display:inline}
 .kh-mcp[data-on]>.iso-solid>.iso-top{fill:var(--anatomy-lit-top)}
 .kh-mcp[data-on]>.iso-solid>.iso-edge{stroke:var(--anatomy-lit)}
 .kh-window{fill:var(--anatomy-shade-0);stroke:var(--anatomy-lo);stroke-width:var(--anatomy-weight);vector-effect:non-scaling-stroke}

@@ -48,11 +48,11 @@ for (const name of readdirSync(dir).filter((f) => f.endsWith(".jsonl")).sort()) 
     verdict: verdictOf(ev.find((e) => e.ev === "report").line),
     stopped: stoppedAt(ev.find((e) => e.ev === "report").line),
     crossed: run.scenario === "K01" ? crossedAnswer(ev, facts.models) : undefined,
-    answered: run.scenario === "K02" ? answeredIds(ev) : undefined,
+    answered: run.scenario === "K02" || run.scenario === "K03" ? answeredIds(ev) : undefined,
   };
 }
 
-const SHORT = { "gateway-api": "envoy", "gateway-agentgateway": "agw" };
+const SHORT = { "gateway-api": "envoy", "gateway-agentgateway": "agw", "gateway-agentgateway-models": "agw-models" };
 const say = ["eval", "document.querySelector('[data-say]').textContent"];
 const Y = `+document.querySelector('[data-piece="gate"]').getAttribute('transform').split(' ')[1].slice(0, -1)`;
 const gateY = ["eval", `document.querySelector('[data-piece="gate"]').getAttribute('transform')`];
@@ -129,7 +129,7 @@ function open(p, sc, f) {
     ...cardHeight,
     ["until", Object.values(f.pods).map((id) => `${row(id)}.dataset.state === 'present' && ${row(id)}.textContent.includes('${id.slice(4)}')`).join(" && "), BODY_WAIT],
     ["eval", Object.values(f.pods).map((id) => `${row(id)}.textContent`).join(" + ' | ' + ")],
-    apiShown(headOf(f, "HTTPRoute")),
+    apiShown(f.groups.find((g) => g.part === "div").head),
     apisShown,
   ];
 }
@@ -261,6 +261,28 @@ const BODY = {
       ...seen.flatMap((id) => [
         ["until", answered(id), 180000],
         ["shot", `replay-${SHORT[p]}-K02-${REPLAY.K02.models[id].backend}.png`],
+        say, lampsShown,
+      ]),
+      ["until", `['cleanup', 'off'].includes(document.querySelector('.kh-stage').dataset.phase) && ${dark}`, 180000],
+      say, lampsShown,
+    ];
+  },
+  // k03_test.go TestK03VirtualModelSplit. Same chats and lamps as K02. The
+  // diverter is the virtual AgentgatewayModel, not an HTTPRoute.
+  K03: (p, f) => {
+    const ids = Object.keys(REPLAY.K03.models);
+    const seen = [];
+    for (const id of f.answered ?? []) if (ids.includes(id) && !seen.includes(id)) seen.push(id);
+    if (seen.length !== ids.length) throw new Error(`${f.test} on ${f.cluster}: the trace names ${seen.length} of ${ids.length} models, so the K03 leg cannot wait for every lamp`);
+    const slot = (id) => ids.map((k) => (k === id ? 1 : 0)).join("");
+    const answered = (id) => `${sayHas("POST http://llm.example/v1/chat/completions")} && ${sayHas(`from ${id}`)} && ${display} === '${REPLAY.K03.models[id].tag}' && ${modelLamps} === '${slot(id)}' && ${boldTags} === '${slot(id)}'`;
+    const dark = `${display} === '' && ${modelLamps} === '${slot()}' && ${boldTags} === '${slot()}'`;
+    return [
+      headsAre(namesOf(f)),
+      ["until", "document.querySelector('.kh-bench').hasAttribute('data-models') && document.querySelector('.kh-bench').hasAttribute('data-one-backend')", 1000],
+      ...seen.flatMap((id) => [
+        ["until", answered(id), 180000],
+        ["shot", `replay-${SHORT[p]}-K03-${REPLAY.K03.models[id].backend}.png`],
         say, lampsShown,
       ]),
       ["until", `['cleanup', 'off'].includes(document.querySelector('.kh-stage').dataset.phase) && ${dark}`, 180000],

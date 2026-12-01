@@ -31,4 +31,4 @@ Preconditions:
 - `REPLAY.K02.weights` is null, so the lever stays on kronk and the lamps show the split.
 - The body plays at real time (`rate: 1`) because 100 chats slowed 20 times would run past 10 minutes. Each body step holds at least 1.2 s, and a step draws at most 4 pulses a second (`cap: 4`). The 80.1 s body is the 64 body steps, most of them held at 1.2 s rather than at the chat's real gap.
 - The chat order in a recorded run is random. The journey reads that order from the trace. A renamed tag needs `REPLAY.K02.models` and this file updated. The tags are shared with K01.
-- `→` from `K01` selects `K02`, which is still one backend. The next press selects `G01`. The K01 and A01 journeys press `→` once more so they still land on `G01`.
+- `→` from `K01` selects `K02`, which is still one backend. The next press selects `K03` and the profile becomes agentgateway models. The K01 journey presses `→` three times, and the A01 journey four times, so they still land on `G01`.
