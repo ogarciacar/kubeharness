@@ -13,7 +13,7 @@ Every run steps the lamps along the plate's front edge through `new`, `validatin
 ## How to get to it (user POV)
 
 - Click any profile button and any scenario button. Every run starts with the lifecycle.
-- Open the page with no parameters. The tour plays every profile and scenario, each with its own lifecycle: G01, G02, G03 under Envoy Gateway, then G01, A01, K01, G02, G03 under agentgateway.
+- Open the page with no parameters. The tour plays every profile and scenario, each with its own lifecycle: G01, G02, G03 under Envoy Gateway, then G01, A01, K01, K02, G02, G03 under agentgateway.
 
 ## Driving it with drive.sh
 

@@ -8,7 +8,7 @@ export const PHASES = ["new", "validating", "provisioning", "wait-usable", "read
 export const LAMPS = [...PHASES, "test", "cleanup"];
 
 // internal/profile/envoygateway.go EnvoyGateway and agentgateway.go
-// AgentGateway (profile names); README.md "Install a gateway profile" (pins).
+// AgentGateway (profile names); docs/overview.md "Install a gateway profile" (pins).
 export const PROFILES = {
   "gateway-api": {
     label: "Envoy Gateway",
@@ -20,18 +20,19 @@ export const PROFILES = {
     label: "agentgateway",
     name: "gateway-agentgateway",
     pins: "Gateway API v1.6.1 · agentgateway v1.4.1",
-    scenarios: ["G01", "G02", "G03", "A01", "K01"],
+    scenarios: ["G01", "G02", "G03", "A01", "K01", "K02"],
   },
 };
 
 // go.mod sigs.k8s.io/kind v0.33.0 and its default node image's Kubernetes,
-// README.md "go test -tags e2e" and docs/adr/0030 (the tested combination).
+// docs/overview.md "go test -tags e2e" and docs/adr/0030 (the tested combination).
 export const CLUSTER = "kind v0.33.0 · k8s v1.37.0";
 
-// Recorded report-line values. README.md's sample report line is one
+// Recorded report-line values. docs/overview.md's sample report line is one
 // gateway-api run; the agentgateway install= times are CONCEPT.md "S3 slice 6"
-// (G01–G03) and "S4 A01 result" (about 6.2s); K01's is its committed trace
-// (traces/K01-gateway-agentgateway.jsonl). Fields the repo does not record
+// (G01–G03) and "S4 A01 result" (about 6.2s); K01's and K02's are their
+// committed traces (traces/K01-gateway-agentgateway.jsonl,
+// traces/K02-gateway-agentgateway.jsonl). Fields the repo does not record
 // for a run are left out rather than guessed.
 export const REPORTS = {
   "gateway-api": {
@@ -45,6 +46,7 @@ export const REPORTS = {
     G03: { install: "7.0s" },
     A01: { install: "6.2s" },
     K01: { install: "6.3s" },
+    K02: { install: "6.8s" },
   },
 };
 
@@ -58,6 +60,7 @@ export const BACKENDS = {
   G03: { a: "shop/blue", b: "shop/green" },
   A01: { a: "calculator", b: null },
   K01: { a: "kronk", b: null },
+  K02: { a: "kronk", b: null },
 };
 
 // One test body per scenario, as steps. Each step is shown for `hold`
@@ -135,6 +138,19 @@ export const SCENARIOS = {
       { say: "h.Apply(testdata/k01-route/good) · /m/smol/ → bartowski/SmolLM2-135M-Instruct-Q8_0", send: "a", lever: "a", model: 1, display: "SMOL2", hold: 1.6 },
     ],
   },
+  // examples/inference/k02_test.go TestK02WeightedSplit; testdata/k02/route.yaml
+  // weights 50/30/20 on one rule. The scene shows the route, then one chat
+  // per model. The recorded run sends 100.
+  K02: {
+    title: "K02 · weights 50 / 30 / 20",
+    gate: true,
+    steps: [
+      { say: "AwaitRoute llm RouteReady · weights qwen 50 / smol 30 / gemma 20", lever: "a", model: -1, display: "", hold: 1.8 },
+      { say: "POST http://llm.example/v1/chat/completions → unsloth/Qwen3-0.6B-Q8_0", send: "a", lever: "a", model: 0, display: "QWEN3", hold: 1.6 },
+      { say: "POST http://llm.example/v1/chat/completions → bartowski/SmolLM2-135M-Instruct-Q8_0", send: "a", lever: "a", model: 1, display: "SMOL2", hold: 1.6 },
+      { say: "POST http://llm.example/v1/chat/completions → ggml-org/gemma-3-270m-it-Q8_0", send: "a", lever: "a", model: 2, display: "GEMMA", hold: 1.6 },
+    ],
+  },
 };
 
 // The lifecycle around every test body, in figure seconds.
@@ -183,6 +199,23 @@ export const LIFECYCLE = [
 //   it draws per second (none means every one).
 const CTORS = { "gateway-api": "EnvoyGateway()", "gateway-agentgateway": "AgentGateway()" };
 const CART = { calls: { InstallGateway: "cart", Gateway: "cart" }, install: "cart" };
+// examples/inference/testdata/k01/backends.yaml: each AgentgatewayBackend pins one model.
+const KRONK_MODELS = {
+  "unsloth/Qwen3-0.6B-Q8_0": { tag: "QWEN3", backend: "qwen" },
+  "bartowski/SmolLM2-135M-Instruct-Q8_0": { tag: "SMOL2", backend: "smol" },
+  "ggml-org/gemma-3-270m-it-Q8_0": { tag: "GEMMA", backend: "gemma" },
+};
+// testdata/k01/gateway.yaml, backends.yaml and kronk.yaml. K02's HTTPRoute
+// is the same object, HTTPRoute/default/llm, from testdata/k02/route.yaml.
+const KRONK_PARTS = {
+  "Gateway/default/edge": "cart",
+  "HTTPRoute/default/llm": "div",
+  "AgentgatewayBackend/default/qwen": "a",
+  "AgentgatewayBackend/default/smol": "a",
+  "AgentgatewayBackend/default/gemma": "a",
+  "Service/default/kronk": "a",
+};
+const KRONK_KINDS = { cart: "Gateway", div: "HTTPRoute", a: "Service" };
 
 export const REPLAY = {
   G01: {
@@ -331,24 +364,32 @@ export const REPLAY = {
     gate: null,
     weights: null,
     mcp: null,
-    // testdata/k01/backends.yaml: each AgentgatewayBackend pins one model.
-    models: {
-      "unsloth/Qwen3-0.6B-Q8_0": { tag: "QWEN3", backend: "qwen" },
-      "bartowski/SmolLM2-135M-Instruct-Q8_0": { tag: "SMOL2", backend: "smol" },
-      "ggml-org/gemma-3-270m-it-Q8_0": { tag: "GEMMA", backend: "gemma" },
-    },
-    // testdata/k01/gateway.yaml, backends.yaml, kronk.yaml and
-    // testdata/k01-route/good.
-    parts: {
-      "Gateway/default/edge": "cart",
-      "HTTPRoute/default/llm": "div",
-      "AgentgatewayBackend/default/qwen": "a",
-      "AgentgatewayBackend/default/smol": "a",
-      "AgentgatewayBackend/default/gemma": "a",
-      "Service/default/kronk": "a",
-    },
-    kinds: { cart: "Gateway", div: "HTTPRoute", a: "Service" },
+    models: KRONK_MODELS,
+    parts: KRONK_PARTS,
+    kinds: KRONK_KINDS,
     ...CART,
     body: { rate: 8, minHold: 1.2 },
+  },
+  K02: {
+    test: "TestK02WeightedSplit",
+    ctors: CTORS,
+    // examples/inference/testdata/k01/kronk.yaml: the same kronk Deployment.
+    posts: {},
+    owners: { "default/kronk": "a" },
+    // testdata/k02/route.yaml: one rule, no matches, weights 50/30/20.
+    // /v1/chat/completions reaches kronk. The body model field picks the lamp.
+    paths: { "/v1/chat/completions": "a" },
+    gate: null,
+    // The lever stays on kronk. The lamps show which model answered.
+    weights: null,
+    mcp: null,
+    models: KRONK_MODELS,
+    parts: KRONK_PARTS,
+    kinds: KRONK_KINDS,
+    ...CART,
+    // k02_test.go sends 100 chats, about 36 s of body. Slowed 20 times that
+    // is over 10 minutes, so the body plays at real time, holds each step at
+    // least 1.2 s, and draws at most 4 pulses a second.
+    body: { rate: 1, minHold: 1.2, cap: 4 },
   },
 };

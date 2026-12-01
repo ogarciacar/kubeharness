@@ -1,248 +1,234 @@
 # KubeHarness
 
-**Test real Kubernetes platform behavior with the simplicity of Go tests.**
+KubeHarness is a Go library for testing real Kubernetes platform behavior from `go test`. `kubeharness.New(t)` creates a Kind cluster that belongs to one test and deletes it in `t.Cleanup`. Your test then installs a pinned gateway profile, applies manifests, and sends real HTTP through the Gateway. For the status, the full API, and the roadmap, read the [project overview](docs/overview.md). For design decisions, read [CONCEPT.md](CONCEPT.md).
 
-KubeHarness is a **proposed Go-native platform integration testing harness** for reproducible, isolated Kubernetes environments. It aims to let developers express application and platform expectations while the harness provisions the cluster, deploys dependencies and workloads, waits for usable readiness, executes verifications, gathers failure evidence, and cleans up.
+## Split agent gateway traffic across three models by weight
 
-> **Status: S1 and S2 are implemented; S3 Gateway API (Envoy and agentgateway profiles) and S4 A01 (MCP through AgentGateway) are implemented; A02/A03 and later profiles are still concept.** This repository is a clean start, not a rename or fork of [kubecheck](https://github.com/ogarciacar/kubecheck). `kubeharness.New(t)`, the workload methods, `InstallGateway`, and `Gateway.AwaitProbe` exist today. See [CONCEPT.md](CONCEPT.md) for decisions, trade-offs, candidate experiments, and planning inputs.
+Use this guide to send 50% of chat requests to model 1, 30% to model 2, and 20% to model 3 through agentgateway. The last step proves the split with 100 requests.
 
-## Quick start (implemented today)
+The guide uses the three models that the [`examples/inference`](examples/inference) module serves from one kronk Pod:
 
-Requires Go 1.27 and a running Docker daemon. No `kind` binary or cloud account is needed.
+| Model | Backend name | Model id | Weight |
+| --- | --- | --- | --- |
+| Model 1 | `qwen` | `unsloth/Qwen3-0.6B-Q8_0` | 50 |
+| Model 2 | `smol` | `bartowski/SmolLM2-135M-Instruct-Q8_0` | 30 |
+| Model 3 | `gemma` | `ggml-org/gemma-3-270m-it-Q8_0` | 20 |
 
-```go
-package orders_test
+### Before you begin
 
-import (
-    "testing"
+You need the following:
 
-    "github.com/ogarciacar/kubeharness"
-    metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-    "k8s.io/client-go/kubernetes"
-)
+- Go 1.27 and a running Docker daemon. You do not need a `kind` binary or a cloud account.
+- Enough Docker memory for the kronk Pod and the Kind node. The kronk Pod requests 1 CPU and 2 GiB of memory, and its limit is 4 GiB.
+- Network access on the first run. The test builds the `kubeharness.local/kronk-k01:test` image from [`examples/inference/kronk`](examples/inference/kronk). The build downloads three GGUF files and checks each one against its sha256.
 
-func TestCluster(t *testing.T) {
-    h := kubeharness.New(t) // owned Kind cluster, deleted via t.Cleanup
-    client := kubernetes.NewForConfigOrDie(h.RESTConfig())
-    nodes, err := client.CoreV1().Nodes().List(t.Context(), metav1.ListOptions{})
-    if err != nil {
-        t.Fatal(err)
-    }
-    t.Logf("%d nodes", len(nodes.Items))
-}
+`kubeharness.AgentGateway()` installs agentgateway v1.4.1 on Gateway API v1.6.1 and creates the GatewayClass `kubeharness`.
+
+### Create one backend per model
+
+Create an `AgentgatewayBackend` for each model, and set `model` on each one. agentgateway replaces the `model` field in the request body with that value. The route weight alone then decides which model answers.
+
+The fixture is [`examples/inference/testdata/k01/backends.yaml`](examples/inference/testdata/k01/backends.yaml):
+
+```yaml
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: qwen
+spec:
+  ai:
+    provider:
+      custom:
+        backendRef: {name: kronk, port: 11435}
+        formats: [{type: Completions}]
+        model: unsloth/Qwen3-0.6B-Q8_0
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: smol
+spec:
+  ai:
+    provider:
+      custom:
+        backendRef: {name: kronk, port: 11435}
+        formats: [{type: Completions}]
+        model: bartowski/SmolLM2-135M-Instruct-Q8_0
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: gemma
+spec:
+  ai:
+    provider:
+      custom:
+        backendRef: {name: kronk, port: 11435}
+        formats: [{type: Completions}]
+        model: ggml-org/gemma-3-270m-it-Q8_0
 ```
 
-Each run logs one report line with setup, test, and cleanup outcomes as separate fields. `go test` shows it with `-v` or when the test fails:
+To use your own server, point `backendRef` at its Service and port. Set `model` to the id that the server expects.
 
-```text
-kubeharness cluster=kh-443ca88f073e-10066 phase=ready cause=ok cleanup=succeeded remaining=0 create=7.9s ready=16.8s delete=460ms
+The same directory holds the Gateway `edge`, with one HTTP listener on port 80, and the kronk Deployment and Service.
+
+### Weight the backends in one HTTPRoute
+
+Put all three backends in one rule of one HTTPRoute, and give each backend a `weight`. The fixture is [`examples/inference/testdata/k02/route.yaml`](examples/inference/testdata/k02/route.yaml):
+
+```yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: llm
+spec:
+  parentRefs: [{name: edge}]
+  hostnames: [llm.example]
+  rules:
+    - backendRefs:
+        - {group: agentgateway.dev, kind: AgentgatewayBackend, name: qwen, weight: 50}
+        - {group: agentgateway.dev, kind: AgentgatewayBackend, name: smol, weight: 30}
+        - {group: agentgateway.dev, kind: AgentgatewayBackend, name: gemma, weight: 20}
 ```
 
-### Run workloads
+Each weight is relative to the sum of the weights in its rule, so weights of 5, 3, and 2 give the same split. A backend with weight 0 gets no requests. A backend without `weight` gets weight 1.
 
-`Harness` has six methods for putting workloads on the cluster. Each one fails the test with evidence when it can't finish: the last state it observed, plus the Pods' container states and log tails.
+Clients send every chat to one URL, such as `POST http://llm.example/v1/chat/completions`. The rule has no `matches`, so it takes every path on the `llm.example` host.
 
-| Method | What it does |
-| --- | --- |
-| `h.Apply(dir)` | Server-side applies every `.yaml` and `.yml` file in `dir`, in file-name order. Objects without a namespace go to `default`. |
-| `h.Delete(dir)` | Removes every manifest in `dir` in the reverse of Apply order and waits until each object is gone. `NotFound` is success. |
-| `h.WaitReady(ref)` | Waits until the Deployment named `ref` is rolled out and every replica is available. `ref` is `name` in `default`, or `namespace/name`. |
-| `h.RunJob(dir)` | Applies `dir`, which must hold exactly one Job, and waits for that Job to complete. |
-| `h.Forward(ref, port)` | Forwards a local port to a Service port and returns the local address, such as `127.0.0.1:53017`. `ref` is `name` in `default`, or `namespace/name`. Use it as a TCP address or prefix `http://`. |
-| `h.LoadImage(ref)` | Copies an image you built into the cluster, for manifests that use `imagePullPolicy: Never`. |
+### Apply the manifests in a test
 
-Call these methods from the test that created `h`. They fail that test, and a forward stops when that test ends.
-
-```go
-h.Apply("testdata/postgres")
-h.WaitReady("postgres")
-h.RunJob("testdata/migrate")
-db, err := sql.Open("pgx", "postgres://app:secret@"+h.Forward("postgres", 5432)+"/orders")
-```
-
-The `sql.Open` line needs a driver, for example `import _ "github.com/jackc/pgx/v5/stdlib"`.
-
-`WaitReady` is only as strict as the Deployment's `readinessProbe`. Give PostgreSQL one, such as `exec: {command: [pg_isready, -h, 127.0.0.1]}`. Without it the Deployment counts as available before PostgreSQL accepts connections, and a migration Job started right after can fail.
-
-Set `backoffLimit: 0` and `restartPolicy: Never` on a migration Job. With Kubernetes' default of 6 retries, a failing Job keeps restarting until `RunJob` runs out of time, and you see "did not complete" instead of "failed". With `restartPolicy: OnFailure` the Job controller deletes the failed Pod, and its exit code and logs go with it. Don't set `ttlSecondsAfterFinished: 0` either: the Job is deleted before `RunJob` can see it finish, so `RunJob` fails even when the Job succeeded.
-
-A cleanup that fails or can't be confirmed fails the test and prints a `docker rm` command that removes it. Before setup starts, the cluster name and that command also go to stderr. If you stop `go test` with Ctrl-C, cleanup does not run, and `go test ./...` throws away the test binary's output. Run `hack/leaks.sh` afterwards to list what was left behind.
-
-- `go test ./...` runs the lifecycle fault matrix against a fake provider. No Docker needed.
-- `go test -tags e2e ./...` runs against real Kind (kind v0.33.0, Kubernetes v1.37.0).
-- `hack/leaks.sh [pattern]` reports leftover `kh-*` clusters, or clusters matching `pattern`. It never deletes.
-- `hack/screen.sh [runs]` repeats the e2e suite and tallies pass, fail, and leaks.
-- `go -C hack/render run .` re-renders the embedded profile manifests after a pin change in `internal/profile`; `-check` fails when they differ from a fresh render. It needs the network.
-
-### Install a gateway profile
-
-`h.InstallGateway(kubeharness.EnvoyGateway())` or `h.InstallGateway(kubeharness.AgentGateway())` installs the Gateway API CRDs, that controller, and a GatewayClass named `kubeharness`, and returns when that GatewayClass is Accepted. Name it in your Gateway manifests as `gatewayClassName: kubeharness`, or use the `kubeharness.GatewayClass` constant. The same fixtures work under both profiles.
+Install the agentgateway profile, apply both fixture directories, and wait for the route. [`examples/inference/k02_test.go`](examples/inference/k02_test.go) does the setup in this order:
 
 ```go
 h := kubeharness.New(t)
-gc := h.InstallGateway(kubeharness.EnvoyGateway()) // or kubeharness.AgentGateway()
-h.Apply("testdata/gateway") // a Gateway and HTTPRoutes with gatewayClassName: kubeharness
+gc := h.InstallGateway(kubeharness.AgentGateway())
+loadKronk(t, h)
+h.Apply("testdata/k01")
+h.Apply("testdata/k02")
+h.WaitReady("kronk")
 gw := gc.Gateway("edge")
-gw.AwaitRoute("shop", kubeharness.RouteReady)
-resp, err := gw.Client().Get("http://shop.example/orders")
+gw.AwaitRoute("llm", kubeharness.RouteReady)
 ```
 
-Every version is pinned: Gateway API v1.6.1 standard channel for both profiles; Envoy Gateway v1.9.3 or agentgateway v1.4.1; each image by digest. The manifests are embedded in the module, so the install needs no Helm and no network beyond the images kubelet (or Kind-load) pulls. It has 4 minutes, and on failure the test stops with the CRDs that are not established, the controller's Pod states and logs, or the GatewayClass conditions. A second call with the same profile does nothing; a different profile fails the test. The report line gains the profile and the install time:
+`loadKronk` builds the kronk image and calls `h.LoadImage`. `RouteReady` passes when the Gateway accepted the route and resolved all three `backendRefs`.
+
+### Prove the split with 100 requests
+
+Run the test from the repository root:
+
+```sh
+go -C examples/inference test -tags e2e -count=1 -timeout 30m -run '^TestK02WeightedSplit$' -v .
+```
+
+The test sends 100 chats through `gw.Client()`, one at a time. It counts a chat for a model only when both of these checks pass:
+
+- The reply's `model` field names the id of that model.
+- kronk's `chat_requests_total` counter grew for that model and for no other model.
+
+If a chat fails either check or returns a status other than 200, the test stops with the reply and the counters it saw.
+
+The test passes when the count for each model falls inside its band:
+
+| Model | Backend name | Expected count | Passing band |
+| --- | --- | --- | --- |
+| Model 1 | `qwen` | 50 | 35 to 65 |
+| Model 2 | `smol` | 30 | 17 to 43 |
+| Model 3 | `gemma` | 20 | 8 to 32 |
+
+A passing run takes about 100 seconds. It logs one line per chat, then the split and the cluster report:
 
 ```text
-kubeharness cluster=kh-7630e8a319a4-1 phase=ready cause=ok cleanup=succeeded remaining=0 create=10.7s ready=17.4s delete=390ms profile=gateway-api install=15.7s
+    k02_test.go:48: request 99 of 100 answered by gemma
+    k02_test.go:48: request 100 of 100 answered by qwen
+    k02_test.go:50: split: qwen 45 (35 to 65), smol 29 (17 to 43), gemma 26 (8 to 32) of 100
+    harness.go:117: kubeharness cluster=kh-ba6b16d55bd1-1 phase=ready cause=ok cleanup=succeeded remaining=0 create=8.7s ready=18.2s delete=750ms profile=gateway-agentgateway install=6.8s
+--- PASS: TestK02WeightedSplit (105.52s)
 ```
 
-`gc.Gateway(ref)` waits until the Gateway is Programmed, resolves its status address to one ClusterIP Service, and opens a loopback port-forward per listener port. `Client`, `AwaitRoute`, and `AwaitResponse` send real HTTP through that path. `AwaitProbe` retries a multi-request exchange on the same transport (used by MCP in [`examples/mcp`](examples/mcp)). [`examples/gateway`](examples/gateway) runs G01 (host and path routing), G02 (cross-namespace ReferenceGrant deny, grant, allow, and revoke with `Delete`), and G03 (live HTTPRoute weight flip under traffic with `AwaitRoute` / `AwaitResponse` and a hold-window ledger).
+### Film the split
 
-### Example: Orders and PostgreSQL (M01)
+The figure plays a recorded `TestK02WeightedSplit` trace. Each chat lights the lamp of the model named in the response. The lever stays on the kronk post. The video runs for 91.6 seconds.
 
-[`examples/orders`](examples/orders) runs the M01 scenario. It loads a locally built Orders service, deploys PostgreSQL, runs a schema migration Job, posts an order, and reads the row back from PostgreSQL. A second test breaks the migration on purpose and checks that the test stops at `RunJob` with the SQL error in its output, and that the Orders Deployment was never created.
+[Play the K02 replay](docs/figure/videos/K02-gateway-agentgateway-replay.mp4)
 
-The same scenario is also written without kubeharness, using kind's Go library, `kubectl`, and Go. Both versions share the assertions and both stop on a failed migration with the Job's logs, so only the setup differs. `examples/orders/compare.sh` measures both:
+<video src="docs/figure/videos/K02-gateway-agentgateway-replay.mp4" controls width="720"></video>
 
-| | kubeharness | plain kind + kubectl + Go |
-| --- | --- | --- |
-| Setup code lines | 8 | 70 |
-| Wall time, median of 5 alternating runs | 38.5s (37.0 to 39.5s) | 40.0s (38.5 to 40.6s) |
+Rebuild the video from the trace in the repository. Run the commands from the repository root. [Verify the kubeharness figure](.cursor/skills/verify-kubeharness-figure/SKILL.md) describes the page and `record.sh`.
 
-The ranges overlap, so the time difference is within run-to-run variation. Creating the cluster takes about 25s of each run, measured in S1, so neither setup can save much time.
+1. Build the replay page.
 
-Run it from `examples/orders` with Docker and `kubectl`: `go test -tags e2e ./...`.
-
-## The problem
-
-A unit test cannot prove that a real service works behind a Kubernetes Gateway, reaches its database, respects mesh security policies, or survives a gateway's upstream failure. Yet conventional end-to-end tests often require developers to operate shared clusters, install controllers, coordinate namespaces and ports, write retry loops, and manually collect diagnostics.
-
-**KubeHarness proposes a different boundary:** Kubernetes is an *owned, disposable test dependency*, not an external environment the developer must maintain.
-
-## Intended experience
-
-```go
-func TestCreateOrder(t *testing.T) {
-    h := kubeharness.New(t)
-    gc := h.InstallGateway(kubeharness.EnvoyGateway())
-
-    h.Apply("testdata/postgres")
-    h.WaitReady("postgres")
-    h.RunJob("testdata/migrations")
-    h.Apply("testdata/orders") // the Orders service, a Gateway "edge", and its HTTPRoute
-    h.WaitReady("orders")
-
-    gw := gc.Gateway("edge")
-    gw.AwaitRoute("orders", kubeharness.RouteReady)
-    resp, err := gw.Client().Post("http://shop.example/orders", "application/json", orderFixture)
-    if err != nil {
-        t.Fatal(err)
-    }
-    if resp.StatusCode != http.StatusCreated {
-        t.Fatalf("POST /orders = %d", resp.StatusCode)
-    }
-
-    // Verify persisted state.
-    // Diagnostics on failure and cleanup via t.Cleanup().
-}
+```sh
+(cd docs/figure && node build.mjs --traces traces)
 ```
 
-G03 (live traffic splits) is the next Gateway experiment. The ownership model and cleanup contract stay as in S1 and S2.
+2. Record the agentgateway K02 replay.
 
-## Conceptual execution flow
-
-```mermaid
-flowchart TD
-    A["Developer: go test"] --> B["KubeHarness: create ephemeral cluster"]
-    B --> C["Install selected platform profile"]
-    C --> D["Deploy test dependencies and workloads"]
-    D --> E["Await controller, dependency and workload readiness"]
-    E --> F["Execute behavioral verification"]
-    F --> G{"Verification outcome"}
-    G -->|Pass| H["Record results"]
-    G -->|Fail| I["Capture Kubernetes, gateway and workload evidence"]
-    I --> H
-    H --> J["Attempt bounded cleanup"]
-    J --> K["Report verification, diagnostics and cleanup outcomes"]
+```sh
+.cursor/skills/verify-kubeharness-figure/scripts/record.sh gateway-agentgateway K02 --replay
 ```
 
-## Platform-profile roadmap
+3. Copy the mp4 into `docs/figure/videos/`.
 
-A **platform profile** is a versioned recipe for installing and preparing a particular infrastructure topology in a newly created Kubernetes cluster. The test lifecycle and basic verification primitives should remain independent of the chosen controller.
-
-| Priority | Profile | Proposed infrastructure | Example behavior |
-| --- | --- | --- | --- |
-| P0 | `minimal` | Kind, native Kubernetes | Orders service + PostgreSQL; readiness; isolation |
-| P0 | `gateway-api` | **Envoy Gateway (default gateway controller)** | HTTPRoute routing; cross-namespace permissions; reconfiguration |
-| P1 | `gateway-agentgateway` | Agentgateway's Kubernetes controller | MCP tool discovery, authorization, federation |
-| P2 | `mesh-istio` | Istio; no gateway required | Service identity; strict mTLS; traffic shifting |
-| P2 | `gateway-agent-router` | Envoy Gateway + Agent Router | Model routing; provider fallback; token budgets |
-
-**Important:** Gateway API is a Kubernetes API and resource model, **not a built-in traffic proxy**. The default `gateway-api` profile installs Envoy Gateway. The Agentgateway profile installs its **own controller**, not an unnecessary second Envoy Gateway instance. Agent Router is an extension that **does** rely on Envoy Gateway.
-
-## Example verification scenarios
-
-Each profile has three candidate experiments documented with hypotheses, observable oracles, required fixtures, and evidence expectations in [CONCEPT.md](CONCEPT.md#verification-experiment-catalog).
-
-- **M01:** Provision Orders + PostgreSQL, run migrations, create an order, verify persistence.
-- **G02:** Verify cross-namespace Gateway API routing fails without `ReferenceGrant` and works when granted.
-- **G03:** Flip an HTTPRoute 100/0 ↔ 0/100 under live traffic; status and data-plane clocks converge, then a hold window stays on the selected backend.
-- **A02:** Verify an authenticated MCP client sees and invokes only its authorized tools.
-- **I01:** Verify permitted service-to-service calls succeed and unauthorized service identities are denied.
-- **R02:** Force a primary mock LLM backend to fail and verify configured Agent Router fallback.
-
-A successful scenario is not enough: the harness must also prove **reproducibility, failure diagnosis, correct resource ownership, and cleanup**.
-
-## Proposed building blocks
-
-```mermaid
-flowchart TB
-    T["Go test / developer-owned assertions"] --> H["Harness lifecycle and evidence coordination"]
-    H --> P["Platform profile manager"]
-    H --> W["Dependency and workload manager"]
-    H --> O["Readiness / reconciliation observers"]
-    H --> D["Protocol test drivers and diagnostics"]
-    P --> K["Ephemeral Kind cluster"]
-    W --> K
-    O --> K
-    D --> K
-    K --> B["Real Kubernetes resources, gateways, applications and backends"]
+```sh
+mkdir -p docs/figure/videos
+cp .cursor/skills/verify-kubeharness-figure/artifacts/<run>/gateway-agentgateway-K02-replay.mp4 docs/figure/videos/K02-gateway-agentgateway-replay.mp4
 ```
 
-The harness should **orchestrate** actual PostgreSQL, Redis, HTTP and MCP servers, rather than implement their behavior. Controller-specific details belong in profile adapters; common assertions target observable outcomes.
+`record.sh` prints the `<run>` directory.
 
-## Boundaries and design commitments
+Replace the trace when you want the video to show a new run.
 
-- **v1.x:** KubeHarness owns the lifetime of every cluster it creates. A failed test must not silently leak infrastructure. No support for attaching to existing clusters.
-- **v2.0.0:** Investigate testing against existing staging Kubernetes clusters, including RBAC, shared-resource safety, ownership, namespace isolation, and read-only versus mutating actions. **Explicitly deferred.**
-- **Go-first:** The initial user interface is a Go library integrated with `testing.T`, not a general CI product or necessarily a CLI.
-- **Real systems, deterministic inputs:** Use local fake HTTP/LLM/MCP services for reliable protocol and routing experiments. Avoid cloud credentials and live model billing in the reference suite.
-- **Gateway API-first:** Standard Gateway API resources where possible; controller-specific CRDs only inside compatible profiles.
-- **Evidence-first failure reporting:** Preserve resource conditions, events, logs, request/response observations, and lifecycle errors where relevant, with secret redaction.
-- **Progressive complexity:** Establish a dependable minimal fixture before implementing gateways, AI profiles, or a mesh.
-- **No guarantee of production equivalence:** Single-node ephemeral Kind environments establish specific integration behavior, not cloud/load/storage parity.
+1. Run the test and keep its artifacts.
 
-## Planned development sequence
+```sh
+go -C examples/inference test -tags e2e -count=1 -timeout 30m -run '^TestK02WeightedSplit$' -v -artifacts -outputdir /tmp/k02-artifacts
+```
 
-1. **Lifecycle foundation:** Create/destroy an owned Kind cluster; safe partial-failure rollback, cancellation/deadlines, `t.Cleanup` integration, and verifiable cleanup.
-2. **M01 vertical slice:** Orders + PostgreSQL + migration Job + end-to-end assertion + failure diagnostics.
-3. **Gateway API profile:** Install pinned Envoy Gateway; implement G01/G02/G03 with controller status and data-plane checks.
-4. **Agentgateway profile:** Add deterministic MCP fixtures, authorization and federation scenarios.
-5. **Istio and Agent Router profiles:** Add only after core interfaces and experiment evidence support the extension.
+2. Copy the trace to `docs/figure/traces/K02-gateway-agentgateway.jsonl`.
 
-The sequencing is a **planning proposal**, not a completed implementation or release commitment.
+```sh
+cp "$(find /tmp/k02-artifacts -name 'kubeharness-trace-*.jsonl' -print -quit)" docs/figure/traces/K02-gateway-agentgateway.jsonl
+```
 
-## Planning with pstack
+3. Build the replay page, record it, and copy the mp4, using the three commands above.
 
-[CONCEPT.md](CONCEPT.md) is the source document for planning. It records the intended system boundary, state machines, requirements, non-goals, profile model, experiment catalog, evidence and quality gates, engineering risks, and open design questions.
+Check the recording against the trace. `record.sh` writes a `.phases.txt` file beside the mp4.
 
-When planning a slice using pstack, require a review of the concept before generating tasks. Ask for: an explicit slice boundary, behavioral contracts and invariants, architecture alternatives, executable acceptance scenarios, failure and cleanup tests, dependency versions, and measurable success criteria. Avoid coding multiple profiles before the lifecycle and M01 contracts are proven.
+```sh
+node docs/figure/tools/phases-check.mjs docs/figure/traces/K02-gateway-agentgateway.jsonl K02 .cursor/skills/verify-kubeharness-figure/artifacts/<run>/gateway-agentgateway-K02-replay.phases.txt
+```
 
-## Inspiration and references
+The command prints `phases check passed` when the frame counts match the figure.
 
-- [Kind](https://kind.sigs.k8s.io/)
-- [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/)
-- [Envoy Gateway](https://gateway.envoyproxy.io/)
-- [Agentgateway repository](https://github.com/agentgateway/agentgateway), especially [MCP authorization](https://github.com/agentgateway/agentgateway/tree/main/examples/mcp-authorization) and [multiplexing](https://github.com/agentgateway/agentgateway/tree/main/examples/mcp-multiplex)
-- [Agent Router repository](https://github.com/theagentrouter/agent-router), especially [provider fallback](https://github.com/theagentrouter/agent-router/tree/main/examples/provider_fallback) and [token rate limiting](https://github.com/theagentrouter/agent-router/tree/main/examples/token_ratelimit)
-- [Istio](https://istio.io/latest/docs/)
+### Why the test checks a band
+
+agentgateway v1.4.1 picks the backend for each request at random, in proportion to the weights. The `select_backend` function in `crates/agentgateway/src/proxy/httpproxy.rs` calls `choose_weighted` once per request. For this reason, a correct gateway rarely sends exactly 50, 30, and 20 of 100 requests.
+
+Each band is the expected count plus or minus three binomial standard deviations. The `band` function in [`examples/inference/split_test.go`](examples/inference/split_test.go) computes the band from the weights and the request count. `TestSplitFalseFailureRate` simulates 20,000 runs of 100 requests and asserts two facts:
+
+- A gateway that splits 50, 30, and 20 passes at least 99% of runs. The measured rate is 99.37%, so a correct gateway fails about 1 run in 160.
+- A gateway with the weights reversed to 20, 30, and 50 passes at most 0.1% of runs.
+
+Run the simulation without Docker. It logs the measured rates:
+
+```sh
+go -C examples/inference test -count=1 -run '^TestSplit' -v .
+```
+
+100 requests cannot tell 50, 30, and 20 apart from a near miss such as 60, 30, and 10. That split passes about 72% of runs. For a tighter check, raise `k02Requests` in `k02_test.go`. The bands narrow with the square root of the request count.
+
+### Publish one model name with a virtual model instead
+
+agentgateway also has an `AgentgatewayModel` resource. Its `spec.virtualModel.weighted.targets` list takes a `modelRef` and a `weight` for each target. Clients request one model name, and the gateway picks a target. The [agentgateway virtual models guide](https://agentgateway.dev/docs/kubernetes/latest/llm/models/virtual/) shows the setup.
+
+KubeHarness does not support this option today because the AgentGateway profile leaves `agentgatewayModels.enabled` at the chart default, `false`. A listener that allows `AgentgatewayModel` while `AGW_ENABLE_AGENTGATEWAY_MODELS` is unset stays `ResolvedRefs=False` with reason `InvalidRouteKinds`.
+
+## Other examples
+
+- [`examples/orders`](examples/orders) deploys an Orders service and PostgreSQL, runs a migration Job, and checks the stored order.
+- [`examples/gateway`](examples/gateway) covers host and path routing, a cross-namespace `ReferenceGrant`, and a live HTTPRoute weight flip.
+- [`examples/mcp`](examples/mcp) calls an MCP tool through an `AgentgatewayBackend`.
+- [`examples/inference`](examples/inference) routes chats to three models by path in K01 and by weight in K02.
 
 ## License
 

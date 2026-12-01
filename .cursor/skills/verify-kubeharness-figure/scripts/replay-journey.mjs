@@ -14,6 +14,7 @@ const { checksOf, describe, groupsOf, objectsOf, parseTrace, stepsFromTrace, sto
 const { CLUSTER, LAMPS, PROFILES, REPLAY } = await import(`${root}docs/figure/model.mjs`);
 const { benchWordsIn } = await import(`${root}docs/figure/tools/bench-words.mjs`);
 const { answersOf } = await import(`${root}docs/figure/tools/k01-route.mjs`);
+const { answeredIds } = await import(`${root}docs/figure/tools/k02-models.mjs`);
 const dir = resolve(process.argv[2] ?? `${root}docs/figure/traces`);
 const out = process.argv[3] ?? `${root}.cursor/skills/verify-kubeharness-figure/journeys/replay.json`;
 
@@ -46,7 +47,8 @@ for (const name of readdirSync(dir).filter((f) => f.endsWith(".jsonl")).sort()) 
     }),
     verdict: verdictOf(ev.find((e) => e.ev === "report").line),
     stopped: stoppedAt(ev.find((e) => e.ev === "report").line),
-    crossed: facts.models && crossedAnswer(ev, facts.models),
+    crossed: run.scenario === "K01" ? crossedAnswer(ev, facts.models) : undefined,
+    answered: run.scenario === "K02" ? answeredIds(ev) : undefined,
   };
 }
 
@@ -241,6 +243,27 @@ const BODY = {
       ["shot", `replay-${SHORT[p]}-K01-restored.png`],
       say, lampsShown,
       ["until", `['cleanup', 'off'].includes(document.querySelector('.kh-stage').dataset.phase) && ${dark}`, BODY_WAIT],
+      say, lampsShown,
+    ];
+  },
+  // k02_test.go TestK02WeightedSplit. The chat order is the trace's, not lamp order.
+  K02: (p, f) => {
+    const ids = Object.keys(REPLAY.K02.models);
+    const seen = [];
+    for (const id of f.answered ?? []) if (ids.includes(id) && !seen.includes(id)) seen.push(id);
+    if (seen.length !== ids.length) throw new Error(`${f.test} on ${f.cluster}: the trace names ${seen.length} of ${ids.length} models, so the K02 leg cannot wait for every lamp`);
+    const slot = (id) => ids.map((k) => (k === id ? 1 : 0)).join("");
+    const answered = (id) => `${sayHas("POST http://llm.example/v1/chat/completions")} && ${sayHas(`from ${id}`)} && ${display} === '${REPLAY.K02.models[id].tag}' && ${modelLamps} === '${slot(id)}' && ${boldTags} === '${slot(id)}'`;
+    const dark = `${display} === '' && ${modelLamps} === '${slot()}' && ${boldTags} === '${slot()}'`;
+    return [
+      headsAre(namesOf(f)),
+      ["until", "document.querySelector('.kh-bench').hasAttribute('data-models') && document.querySelector('.kh-bench').hasAttribute('data-one-backend')", 1000],
+      ...seen.flatMap((id) => [
+        ["until", answered(id), 180000],
+        ["shot", `replay-${SHORT[p]}-K02-${REPLAY.K02.models[id].backend}.png`],
+        say, lampsShown,
+      ]),
+      ["until", `['cleanup', 'off'].includes(document.querySelector('.kh-stage').dataset.phase) && ${dark}`, 180000],
       say, lampsShown,
     ];
   },

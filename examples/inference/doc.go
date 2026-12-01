@@ -20,4 +20,12 @@
 // route fails the oracle.
 //
 //	go test -tags e2e -count=1 -timeout 30m -run '^TestK01Routing$' -v .
+//
+// TestK02WeightedSplit weights one HTTPRoute 50, 30 and 20 across the qwen,
+// smol and gemma backends, sends 100 chats, and attributes each one with the
+// same oracle. It passes when each model's count lies within three binomial
+// standard deviations of its share, because agentgateway picks each request's
+// backend at random by weight.
+//
+//	go test -tags e2e -count=1 -timeout 30m -run '^TestK02WeightedSplit$' -v .
 package inference

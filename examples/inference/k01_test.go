@@ -17,8 +17,13 @@ const (
 
 func chat(t *testing.T, alias string) *http.Request {
 	t.Helper()
-	body := `{"model":"` + alias + `","messages":[{"role":"user","content":"Say hello in one word."}],"max_tokens":8,"temperature":0}`
-	req, err := http.NewRequest(http.MethodPost, "http://llm.example/m/"+alias+"/v1/chat/completions", strings.NewReader(body))
+	return completion(t, "/m/"+alias+"/v1/chat/completions", alias)
+}
+
+func completion(t *testing.T, path, modelName string) *http.Request {
+	t.Helper()
+	body := `{"model":"` + modelName + `","messages":[{"role":"user","content":"Say hello in one word."}],"max_tokens":8,"temperature":0}`
+	req, err := http.NewRequest(http.MethodPost, "http://llm.example"+path, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
