@@ -28,4 +28,11 @@
 // backend at random by weight.
 //
 //	go test -tags e2e -count=1 -timeout 30m -run '^TestK02WeightedSplit$' -v .
+//
+// TestK03VirtualModelSplit installs AgentGatewayModels and publishes one
+// public virtual model named split. Three internal AgentgatewayModels point
+// at the kronk Service, and the virtual model weights them 50, 30 and 20.
+// The test sends 100 chats to that name and uses the K02 oracle and band.
+//
+//	go test -tags e2e -count=1 -timeout 30m -run '^TestK03VirtualModelSplit$' -v .
 package inference

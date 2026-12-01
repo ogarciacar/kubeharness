@@ -225,8 +225,8 @@ agentgateway v1.4.1 turns the `AgentgatewayModel` API off by default. To use it,
 
 [`examples/inference/k03_test.go`](examples/inference/k03_test.go) proves the same 50, 30, and 20 split with a virtual model. Its fixtures in [`examples/inference/testdata/k03`](examples/inference/testdata/k03) follow the agentgateway guides:
 
-- `gateway.yaml` allows `HTTPRoute` and `AgentgatewayModel` on the `http` listener, as the [serve a model guide](https://agentgateway.dev/docs/kubernetes/latest/llm/models/serve/) shows.
-- `models.yaml` has three `Internal` models with provider `Custom` that send chats to the kronk Service. Each model rewrites the `model` field to its GGUF id with a transformation. A public virtual model named `split` weights them, as the [virtual models guide](https://agentgateway.dev/docs/kubernetes/latest/llm/models/virtual/) shows.
+- `gateway.yaml` allows `HTTPRoute` and `AgentgatewayModel` on the `http` listener, as the [serve a model guide](https://agentgateway.dev/docs/kubernetes/1.4.x/documentation/llm/models/serve/) shows.
+- `models.yaml` has three `Internal` models with provider `Custom` that send chats to the kronk Service. Each model rewrites the `model` field to its GGUF id with a transformation. A public virtual model named `split` weights them, as the [virtual models guide](https://agentgateway.dev/docs/kubernetes/1.4.x/documentation/llm/models/virtual/) shows.
 - `kronk.yaml` is a symlink to the K01 kronk Deployment and Service.
 
 The virtual model in `models.yaml`:
@@ -237,7 +237,9 @@ kind: AgentgatewayModel
 metadata:
   name: split
 spec:
-  parentRefs: [{name: edge, sectionName: http}]
+  parentRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: edge, sectionName: http}
+  visibility: Public
   virtualModel:
     weighted:
       targets:

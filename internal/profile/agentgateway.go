@@ -71,13 +71,13 @@ var agentgatewayModelsPins = func() Pins {
 	return p
 }()
 
-var agentgatewayControllers = []Deployment{{Namespace: agentgatewayNamespace, Name: "agentgateway"}}
-
 // AgentGateway is the gateway-agentgateway profile: agentgateway's own
 // controller (D07, D26) on the shared Gateway API CRDs. It is a variable so
 // tests in this module can install a broken variant through the public API.
-var AgentGateway = recipe("gateway-agentgateway", "agentgateway.dev/agentgateway", agentgatewayControllers, agentgatewayPins)
+var AgentGateway = recipe("gateway-agentgateway", "agentgateway.dev/agentgateway",
+	[]Deployment{{Namespace: agentgatewayNamespace, Name: "agentgateway"}}, agentgatewayPins)
 
 // AgentGatewayModels is the gateway-agentgateway-models profile:
 // AgentGateway with AgentgatewayModel serving enabled.
-var AgentGatewayModels = recipe("gateway-agentgateway-models", "agentgateway.dev/agentgateway", agentgatewayControllers, agentgatewayModelsPins)
+var AgentGatewayModels = recipe("gateway-agentgateway-models", "agentgateway.dev/agentgateway",
+	[]Deployment{{Namespace: agentgatewayNamespace, Name: "agentgateway"}}, agentgatewayModelsPins)

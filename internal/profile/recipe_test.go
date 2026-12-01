@@ -296,6 +296,16 @@ func TestModelsProfileKeepsTheAgentGatewayPins(t *testing.T) {
 	if ag.Pins.Controller.Path == models.Pins.Controller.Path {
 		t.Errorf("both profiles render the controller layer to %s", ag.Pins.Controller.Path)
 	}
+	if len(ag.Pins.Controller.Set) == 0 || len(models.Pins.Controller.Set) == 0 {
+		t.Fatal("controller set is empty")
+	}
+	if &ag.Pins.Controller.Set[0] == &models.Pins.Controller.Set[0] {
+		t.Fatal("AgentGatewayModels shares Controller.Set with AgentGateway")
+	}
+	wantSet := append(append([]string{}, ag.Pins.Controller.Set...), "agentgatewayModels.enabled=true")
+	if !slices.Equal(models.Pins.Controller.Set, wantSet) {
+		t.Errorf("set %q, want %q", models.Pins.Controller.Set, wantSet)
+	}
 	a, m := ag.Pins, models.Pins
 	a.Controller.Set, a.Controller.Path = nil, ""
 	m.Controller.Set, m.Controller.Path = nil, ""
