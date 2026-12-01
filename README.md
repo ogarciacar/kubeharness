@@ -138,11 +138,11 @@ The test passes when the count for each model falls inside its band:
 A passing run takes about 100 seconds. It logs one line per chat, then the split and the cluster report:
 
 ```text
-    k02_test.go:48: request 99 of 100 answered by smol
-    k02_test.go:48: request 100 of 100 answered by gemma
-    k02_test.go:50: split: qwen 47 (35 to 65), smol 34 (17 to 43), gemma 19 (8 to 32) of 100
-    harness.go:117: kubeharness cluster=kh-760796e5142f-1 phase=ready cause=ok cleanup=succeeded remaining=0 create=9s ready=17.3s delete=690ms profile=gateway-agentgateway install=6.7s
---- PASS: TestK02WeightedSplit (101.01s)
+    k02_test.go:48: request 99 of 100 answered by gemma
+    k02_test.go:48: request 100 of 100 answered by qwen
+    k02_test.go:50: split: qwen 45 (35 to 65), smol 29 (17 to 43), gemma 26 (8 to 32) of 100
+    harness.go:117: kubeharness cluster=kh-ba6b16d55bd1-1 phase=ready cause=ok cleanup=succeeded remaining=0 create=8.7s ready=18.2s delete=750ms profile=gateway-agentgateway install=6.8s
+--- PASS: TestK02WeightedSplit (105.52s)
 ```
 
 To record the proof as a video, screen-record the terminal while the command runs. The per-chat lines show each request arrive at a model. The `split:` line shows the totals next to the bands.
