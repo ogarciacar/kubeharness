@@ -279,7 +279,7 @@ func TestOnlyTheModelsProfileEnablesAgentgatewayModels(t *testing.T) {
 		r    *Recipe
 		want string
 	}{
-		{AgentGateway(), ""},
+		{AgentGateway(), "false"},
 		{AgentGatewayModels(), "true"},
 	} {
 		if got := controllerEnv(t, c.r, "AGW_ENABLE_AGENTGATEWAY_MODELS"); got != c.want {
@@ -290,8 +290,17 @@ func TestOnlyTheModelsProfileEnablesAgentgatewayModels(t *testing.T) {
 
 func TestModelsProfileKeepsTheAgentGatewayPins(t *testing.T) {
 	ag, models := AgentGateway(), AgentGatewayModels()
+	if !slices.Contains(ag.Pins.Controller.Set, "agentgatewayModels.enabled=false") {
+		t.Errorf("%s missing agentgatewayModels.enabled=false", ag.Name)
+	}
 	if slices.Contains(ag.Pins.Controller.Set, "agentgatewayModels.enabled=true") {
 		t.Errorf("%s sets agentgatewayModels.enabled=true", ag.Name)
+	}
+	if !slices.Contains(models.Pins.Controller.Set, "agentgatewayModels.enabled=true") {
+		t.Errorf("%s missing agentgatewayModels.enabled=true", models.Name)
+	}
+	if slices.Contains(models.Pins.Controller.Set, "agentgatewayModels.enabled=false") {
+		t.Errorf("%s sets agentgatewayModels.enabled=false", models.Name)
 	}
 	if ag.Pins.Controller.Path == models.Pins.Controller.Path {
 		t.Errorf("both profiles render the controller layer to %s", ag.Pins.Controller.Path)
@@ -302,9 +311,13 @@ func TestModelsProfileKeepsTheAgentGatewayPins(t *testing.T) {
 	if &ag.Pins.Controller.Set[0] == &models.Pins.Controller.Set[0] {
 		t.Fatal("AgentGatewayModels shares Controller.Set with AgentGateway")
 	}
-	wantSet := append(append([]string{}, ag.Pins.Controller.Set...), "agentgatewayModels.enabled=true")
-	if !slices.Equal(models.Pins.Controller.Set, wantSet) {
-		t.Errorf("set %q, want %q", models.Pins.Controller.Set, wantSet)
+	wantModels := append(slices.Clone(agentgatewayControllerSet), "agentgatewayModels.enabled=true")
+	if !slices.Equal(models.Pins.Controller.Set, wantModels) {
+		t.Errorf("set %q, want %q", models.Pins.Controller.Set, wantModels)
+	}
+	wantAG := append(slices.Clone(agentgatewayControllerSet), "agentgatewayModels.enabled=false")
+	if !slices.Equal(ag.Pins.Controller.Set, wantAG) {
+		t.Errorf("set %q, want %q", ag.Pins.Controller.Set, wantAG)
 	}
 	a, m := ag.Pins, models.Pins
 	a.Controller.Set, a.Controller.Path = nil, ""

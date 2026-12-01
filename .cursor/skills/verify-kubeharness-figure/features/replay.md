@@ -16,7 +16,7 @@ The card is wider than the scripted one. The left panel is the figure as on the 
 
 ## Sub-features
 
-- `timing` plays setup 10 times faster, cleanup at real time and the body at the scenario's rate. With the defaults `kubeharnessFigure.runSeconds()` is, for the current traces: the table below. Setup is 6.7 to 9.6 s of each, and about 5 s before the `test` lamp, with every lifecycle lamp from `new` to `ready` lit at least 0.6 s. G03 draws 43 (Envoy Gateway) and 42 (agentgateway) of its 204 pulses. K01's longest body step, a 0.56 s chat, holds 4.5 s. K02's body is 80.1 s because each of its 64 body steps holds at least 1.2 s. K03's body is 76.4 s because each of its 61 body steps holds at least 1.2 s.
+- `timing` plays setup 10 times faster, cleanup at real time and the body at the scenario's rate. With the defaults `kubeharnessFigure.runSeconds()` is, for the current traces: the table below. Setup is 6.7 to 9.6 s of each, and about 5 s before the `test` lamp, with every lifecycle lamp from `new` to `ready` lit at least 0.6 s. G03 draws 43 (Envoy Gateway) and 42 (agentgateway) of its 204 pulses. K01's longest body step, a 0.56 s chat, holds 4.5 s. K02's body is 80.1 s because each of its 64 body steps holds at least 1.2 s. K03's body is 88.0 s because each body step holds at least 1.2 s.
 
   | Run | `runSeconds()` | Setup | Body | Cleanup | With `?setup=1` |
   | --- | --- | --- | --- | --- | --- |
@@ -28,8 +28,8 @@ The card is wider than the scripted one. The left panel is the figure as on the 
   | G03 agentgateway | 38.5 s | 8.8 s | 28.1 s | 1.6 s | 87.4 s |
   | A01 agentgateway | 19.3 s | 6.7 s | 10.8 s | 1.7 s | 50.1 s |
   | K01 agentgateway | 46.6 s | 9.5 s | 35.0 s | 2.1 s | 101.9 s |
-  | K02 agentgateway | 91.6 s | 9.6 s | 80.1 s | 1.9 s | 149.8 s |
-  | K03 agentgateway models | 87.8 s | 9.4 s | 76.4 s | 1.9 s | 142.5 s |
+  | K02 agentgateway | 88.5 s | 5.0 s | 81.6 s | 1.9 s | 149.8 s |
+  | K03 agentgateway models | 95.2 s | 5.2 s | 88.0 s | 1.9 s | 142.5 s |
 
   Read a run's length with `kubeharnessFigure.runSeconds()` after selecting it. Measure the table again after a trace is re-recorded.
 - `plate` engraves the trace header's `cluster`.
@@ -48,7 +48,7 @@ The card is wider than the scripted one. The left panel is the figure as on the 
 - `heads` heads each group with its primary object, from `groupsOf` and the scenario's `kinds`. The heading shows the kind alone, muted, until the object exists, then its name, and takes the row states below. The primary object is not also a row. No bench-part word (cartridge, diverter, gate valve, post, tray) appears in the panel or its caption.
 - `api` shows each object's API version beside its name, smaller, from the `api` its trace lines carry: `gateway.networking.k8s.io/v1` for a Gateway or HTTPRoute, `gateway.networking.k8s.io/v1beta1` for the ReferenceGrant, `agentgateway.dev/v1alpha1` for the AgentgatewayBackend, `v1` for Namespaces, Services and Pods. A version that does not fit beside the name drops whole onto the next line, as the ReferenceGrant's does. A heading's version stays hidden with its name until the object exists. The install count, and a Service only a port-forward names (the proxy's), show none.
 - `checks` under the lists has one row per `Await*` call (`.kh-checks[data-on] [data-check]`, label `<fn> <arg>` with the URL host dropped). Its `data-s` is `wait` until the call returns, then `pass` with a green box or `fail` with a red box, from the return's `failed`.
-- `pins` in the bottom-right corner reads `PINNED` with the running profile's `model.mjs` `PROFILES.<profile>.pins` (`Gateway API v1.6.1 · Envoy Gateway v1.9.3` or `Gateway API v1.6.1 · agentgateway v1.4.1`), rewritten in `begin()` on every profile change, and `CLUSTER` with `model.mjs` `CLUSTER` (`kind v0.33.0 · k8s v1.37.0`, from `go.mod` and ADR 0030).
+- `pins` in the bottom-right corner reads `PINNED` with the running profile's `model.mjs` `PROFILES.<profile>.pins` (`Gateway API v1.6.1 · Envoy Gateway v1.9.3` or `Gateway API v1.6.1 · agentgateway v1.7.0`), rewritten in `begin()` on every profile change, and `CLUSTER` with `model.mjs` `CLUSTER` (`kind v0.33.0 · k8s v1.37.0`, from `go.mod` and ADR 0030).
 - `names` lists each other object from `objectsOf` under its part's pin number, with kind and full name. A row is hidden until the object is applied or Ready, muted while it exists, bright (`data-touched`) while a step touches it, and struck through with `gone` once deleted. The Gateway group ends with the install count, for example `+40 install objects` for Envoy Gateway and `+24 install objects` for agentgateway. The card keeps one height for the whole run.
 - `bench pins` shows and numbers only the run's own pins (`[data-pin]` without `data-off`), and lights the pin and the part outline (`[data-pin][data-on]`, `[data-named][data-touched]`) while any of the part's objects is touched. The tray shows only in G02.
 - `one backend` (A01, K01, K02, K03) draws the bench with one backend: `BACKENDS.A01.b`, `BACKENDS.K01.b`, `BACKENDS.K02.b`, and `BACKENDS.K03.b` are `null` in `model.mjs`, so `.kh-bench` carries `data-one-backend` and the front post, line `b`, the diverter's `b` outlet, the gate valve and the tray are hidden, with no `b`, `gate` or `tray` pin. Any scenario whose `BACKENDS` entry has `b: null` gets the same bench.
@@ -80,7 +80,7 @@ Preconditions:
 
 ## Gotchas
 
-- In `docs/figure/traces` the G01, G02 and A01 bodies are about a second or less of a 38 to 55 s run, and K01's is about 3 s of a 69 s run. That is why they play slowed. K02's body is about 36 s of a 104 s run, so it plays at real time and the 1.2 s minimum makes the filmed body 80.1 s. K03's body is about 39 s of a 103 s run, so the filmed body is 76.4 s. With `?body=1&hold=0` the slowed runs play at real time again and most steps last a few milliseconds.
+- In `docs/figure/traces` the G01, G02 and A01 bodies are about a second or less of a 38 to 55 s run, and K01's is about 3 s of a 69 s run. That is why they play slowed. K02's body is about 36 s of a 104 s run, so it plays at real time and the 1.2 s minimum makes the filmed body 80.1 s. K03's body is about 48 s of a 147 s run, so the filmed body is 88.0 s. With `?body=1&hold=0` the slowed runs play at real time again and most steps last a few milliseconds.
 - The body starts at `Gateway`'s return, not at `New`'s. `InstallGateway`, the image loads, the applies and the Gateway wait come after `New` returns and take 12 to 39 s (K01, which loads the kronk image, is the longest), which at 20 times slower would add 4 to 13 minutes to the video.
 - G03 at `?body=20` is over 3 minutes of body. Its default is `×1`.
 - Steps that start in the same millisecond merge, and the last event's say line wins. A G03 route wait that reports done in the millisecond `AwaitResponse` starts shows only the request's line, but the lever still moves on that step.

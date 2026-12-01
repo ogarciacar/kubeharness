@@ -62,7 +62,7 @@ Each decision has an Architecture Decision Record in `docs/adr/` ([D27](docs/adr
 | [D30](docs/adr/0030-gateway-api-tested-combination.md) | The `gateway-api` tested combination is kind v0.33.0 with Kubernetes v1.37.0 (outside Envoy Gateway's published range, kept while it passes), Gateway API v1.6.1 standard channel, and Envoy Gateway v1.9.3 | Accepted |
 | [D31](docs/adr/0031-reach-a-gateway-through-its-status-address-and-a-port-forward.md) | `GatewayController.Gateway(ref)` resolves the Gateway's status `IPAddress` to exactly one ClusterIP Service and opens one loopback port-forward per listener port; the dialer ignores the URL host and re-forwards the same Service once within `forwardTimeout`; no `sigs.k8s.io/gateway-api` dependency | Accepted |
 | [D32](docs/adr/0032-namespaced-refs-and-delete-for-referencegrant.md) | `WaitReady` and `Forward` take `"namespace/name"` (bare name still means `default`); `Harness.Delete(dir)` removes manifests in reverse Apply order until each GET is `NotFound`; G02 proves ReferenceGrant deny, grant, allow, and revoke without a `sigs.k8s.io/gateway-api` dependency | Accepted |
-| [D33](docs/adr/0033-agentgateway-recipe-shares-the-gateway-api-pin.md) | `AgentGateway()` installs agentgateway v1.4.1 with shared Gateway API v1.6.1, hand-written `kubeharness` class + ClusterIP `AgentgatewayParameters`; CEL validations stripped at render; pinned images Kind-loaded when needed | Accepted |
+| [D33](docs/adr/0033-agentgateway-recipe-shares-the-gateway-api-pin.md) | `AgentGateway()` installs agentgateway v1.7.0 with shared Gateway API v1.6.1, hand-written `kubeharness` class + ClusterIP `AgentgatewayParameters`; CEL validations stripped at render; pinned images Kind-loaded when needed | Accepted |
 | [D34](docs/adr/0034-gateways-expose-one-protocol-neutral-probe-wait.md) | `Gateway.AwaitProbe` retries a multi-request exchange on the Gateway transport; evidence prints non-Service backend status from CRD-derived kinds; MCP clients stay in examples | Accepted |
 | [D35](docs/adr/0035-every-harness-writes-a-diagnostic-trace.md) | Every `Harness` writes a versioned JSONL trace of its calls, phases, waits, objects, Pods, forwards, and Gateway requests into `t.ArtifactDir()`, kept only with `go test -artifacts`; `internal/trace` is the only writer and redacts; no switch and no exported API change | Accepted |
 | [D36](docs/adr/0036-a-usable-cluster-resolves-service-names.md) | `wait-usable` also waits for a ready `kube-dns` endpoint, so a test's first Pod can resolve Service names | Accepted |
@@ -603,7 +603,7 @@ Cost rule after these numbers: create and controller ready still dominate each r
 
 ### S3 slice 6 / S4 entry result: accept
 
-`kubeharness.AgentGateway()` installs the `gateway-agentgateway` profile (D07, D26, D33): agentgateway v1.4.1 on the shared Gateway API v1.6.1 standard pin, GatewayClass `kubeharness`, ClusterIP `AgentgatewayParameters`. `examples/gateway` `profiles` lists both constructors; fixtures and oracles are unchanged.
+`kubeharness.AgentGateway()` installs the `gateway-agentgateway` profile (D07, D26, D33): agentgateway v1.7.0 on the shared Gateway API v1.6.1 standard pin, GatewayClass `kubeharness`, ClusterIP `AgentgatewayParameters`. `examples/gateway` `profiles` lists both constructors; fixtures and oracles are unchanged.
 
 Measured on Darwin 25.6.0 arm64 (12 CPUs) with Docker Desktop, kind v0.33.0, Kubernetes v1.37.0:
 
@@ -619,7 +619,7 @@ v1.0.x was rejected on Kind: its CRDs exceed the CEL cost budget (render strips 
 
 `examples/mcp` proves MCP discovery and invocation under `AgentGateway()` only (D34). An HTTPRoute sends `/mcp` to an `AgentgatewayBackend` with one static `StreamableHTTP` target. `Gateway.AwaitProbe` retries the MCP session through the existing Gateway transport. Evidence prints the backend's conditions from kinds derived from the embedded CRDs.
 
-Measured on Darwin arm64 with Docker Desktop, kind v0.33.0, Kubernetes v1.37.0, Gateway API v1.6.1, agentgateway v1.4.1:
+Measured on Darwin arm64 with Docker Desktop, kind v0.33.0, Kubernetes v1.37.0, Gateway API v1.6.1, agentgateway v1.7.0:
 
 | Check | Result |
 | --- | --- |

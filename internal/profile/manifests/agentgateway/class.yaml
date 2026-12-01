@@ -16,8 +16,8 @@ spec:
   image:
     registry: cr.agentgateway.dev
     repository: agentgateway
-    tag: v1.4.1
-    digest: sha256:efd79355b89094a8225a9db465d9a01dc656b377f0bab458761b935a13231d29
+    tag: v1.7.0
+    digest: sha256:60216aafb03d37f94e952ff3d51d2f630a65b10ecaebdc0a864882f92610c45b
   service:
     spec:
       type: ClusterIP

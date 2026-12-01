@@ -24,12 +24,12 @@ Preconditions:
 - Doctor exits 0.
 
 - **Scripted scene.** Click `agentgateway models`, then `K03`. The scene is four steps in `model.mjs`: the `Apply` of `testdata/k03`, then one chat for each model. `scripts/record.sh gateway-agentgateway-models K03` films that page. Use it to check the drawing. The recorded run below is the proof of a real test.
-- **Recorded run.** [Replay](./replay.md) plays `TestK03VirtualModelSplit`. `scripts/replay-journey.mjs` writes the K03 leg of `journeys/replay.json`. It waits for each model in the order that model first answers in the trace, with the say line `POST http://llm.example/v1/chat/completions` and `from <model id>`, the matching display tag, and lamp rows `100`, `010`, or `001`. In the committed trace that order is qwen, then smol, then gemma. It then waits until cleanup with no lamp lit. `scripts/drive.sh replay --replay journeys/replay.json` drives every recorded run, including this leg. `scripts/record.sh gateway-agentgateway-models K03 --replay` films the trace. With the committed trace, `runSeconds()` is 87.8 s (9.4 s setup, 76.4 s body, 1.9 s cleanup).
+- **Recorded run.** [Replay](./replay.md) plays `TestK03VirtualModelSplit`. `scripts/replay-journey.mjs` writes the K03 leg of `journeys/replay.json`. It waits for each model in the order that model first answers in the trace, with the say line `POST http://llm.example/v1/chat/completions` and `from <model id>`, the matching display tag, and lamp rows `100`, `010`, or `001`. In the committed trace that order is qwen, then smol, then gemma. It then waits until cleanup with no lamp lit. `scripts/drive.sh replay --replay journeys/replay.json` drives every recorded run, including this leg. `scripts/record.sh gateway-agentgateway-models K03 --replay` films the trace. With the committed trace, `runSeconds()` is 95.2 s (5.2 s setup, 88.0 s body, 1.9 s cleanup).
 
 ## Gotchas
 
 - `REPLAY.K03.weights` is null, so the lever stays on kronk and the lamps show the split.
-- The body plays at real time (`rate: 1`). Each body step holds at least 1.2 s, and a step draws at most 4 pulses a second (`cap: 4`). The 76.4 s body is the 61 body steps, most of them held at 1.2 s.
+- The body plays at real time (`rate: 1`). Each body step holds at least 1.2 s, and a step draws at most 4 pulses a second (`cap: 4`). The 88.0 s body is the body steps, most of them held at 1.2 s.
 - The cartridge drawing is the agentgateway cartridge. `.kh-bench` `data-profile` is `gateway-agentgateway-models`.
 - `p` on K03 restarts agentgateway models, since no other profile lists K03.
 - `→` from `K02` selects `K03`. The next press selects `G01` and the profile becomes Envoy Gateway, the first profile that lists `G01`. The K01 journey presses `→` three times, and the A01 journey four times, so they still land on `G01`.

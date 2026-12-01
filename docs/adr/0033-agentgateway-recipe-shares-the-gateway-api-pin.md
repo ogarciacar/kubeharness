@@ -12,15 +12,15 @@ S3 slice 6 adds a second gateway profile so G01 to G03 run under Envoy Gateway a
 
 ## Decision
 
-`kubeharness.AgentGateway()` returns the `gateway-agentgateway` profile: agentgateway v1.4.1 charts and images pinned by digest, controller name `agentgateway.dev/agentgateway`, and a hand-written class layer with an `AgentgatewayParameters` named `kubeharness` and GatewayClass `kubeharness`.
+`kubeharness.AgentGateway()` returns the `gateway-agentgateway` profile: agentgateway v1.7.0 charts and images pinned by digest, controller name `agentgateway.dev/agentgateway`, and a hand-written class layer with an `AgentgatewayParameters` named `kubeharness` and GatewayClass `kubeharness`.
 
 Every recipe installs the same Gateway API release, held in one value in `internal/profile` and checked by a recipe test. The `AgentgatewayParameters` makes the proxy Service ClusterIP through its `service.spec` overlay and pins the proxy image through its typed `image` field. The recipe tests recognize both forms.
 
-v1.4.1 is required (not v1.0.x): it watches `TCPRoute` as `gateway.networking.k8s.io/v1`, which the v1.6.1 standard channel serves. Earlier releases watched `v1alpha2` and never became ready against standard-channel CRDs.
+v1.4.1 was the first release that watches `TCPRoute` as `gateway.networking.k8s.io/v1`, which the v1.6.1 standard channel serves. Earlier releases watched `v1alpha2` and never became ready against standard-channel CRDs. The pin tracks the current 1.7.x line (v1.7.0). From v1.7 the chart defaults `agentgatewayModels.enabled` to true; `AgentGateway()` pins the flag false and `AgentGatewayModels()` pins it true.
 
 ## Consequences
 
-The tested combination for `gateway-agentgateway` is kind v0.33.0 (Kubernetes v1.37.0), Gateway API v1.6.1 standard, and agentgateway v1.4.1.
+The tested combination for `gateway-agentgateway` is kind v0.33.0 (Kubernetes v1.37.0), Gateway API v1.6.1 standard, and agentgateway v1.7.0.
 
 The controller also creates its default GatewayClass `agentgateway`. Fixtures ignore it.
 

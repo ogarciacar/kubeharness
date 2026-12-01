@@ -87,7 +87,7 @@ gw.AwaitRoute("shop", kubeharness.RouteReady)
 resp, err := gw.Client().Get("http://shop.example/orders")
 ```
 
-Every version is pinned: Gateway API v1.6.1 standard channel for both profiles; Envoy Gateway v1.9.3 or agentgateway v1.4.1; each image by digest. The manifests are embedded in the module, so the install needs no Helm and no network beyond the images kubelet (or Kind-load) pulls. It has 4 minutes, and on failure the test stops with the CRDs that are not established, the controller's Pod states and logs, or the GatewayClass conditions. A second call with the same profile does nothing; a different profile fails the test. The report line gains the profile and the install time:
+Every version is pinned: Gateway API v1.6.1 standard channel for both profiles; Envoy Gateway v1.9.3 or agentgateway v1.7.0; each image by digest. The manifests are embedded in the module, so the install needs no Helm and no network beyond the images kubelet (or Kind-load) pulls. It has 4 minutes, and on failure the test stops with the CRDs that are not established, the controller's Pod states and logs, or the GatewayClass conditions. A second call with the same profile does nothing; a different profile fails the test. The report line gains the profile and the install time:
 
 ```text
 kubeharness cluster=kh-7630e8a319a4-1 phase=ready cause=ok cleanup=succeeded remaining=0 create=10.7s ready=17.4s delete=390ms profile=gateway-api install=15.7s
