@@ -138,9 +138,9 @@ The test passes when the count for each model falls inside its band:
 A passing run takes about 100 seconds. It logs one line per chat, then the split and the cluster report:
 
 ```text
-    k02_test.go:48: request 99 of 100 answered by gemma
-    k02_test.go:48: request 100 of 100 answered by qwen
-    k02_test.go:50: split: qwen 45 (35 to 65), smol 29 (17 to 43), gemma 26 (8 to 32) of 100
+    k02_test.go:29: request 99 of 100 answered by gemma
+    k02_test.go:29: request 100 of 100 answered by qwen
+    k02_test.go:30: split: qwen 45 (35 to 65), smol 29 (17 to 43), gemma 26 (8 to 32) of 100
     harness.go:117: kubeharness cluster=kh-ba6b16d55bd1-1 phase=ready cause=ok cleanup=succeeded remaining=0 create=8.7s ready=18.2s delete=750ms profile=gateway-agentgateway install=6.8s
 --- PASS: TestK02WeightedSplit (105.52s)
 ```
@@ -219,16 +219,56 @@ go -C examples/inference test -count=1 -run '^TestSplit' -v .
 
 ### Publish one model name with a virtual model instead
 
-agentgateway also has an `AgentgatewayModel` resource. Its `spec.virtualModel.weighted.targets` list takes a `modelRef` and a `weight` for each target. Clients request one model name, and the gateway picks a target. The [agentgateway virtual models guide](https://agentgateway.dev/docs/kubernetes/latest/llm/models/virtual/) shows the setup.
+agentgateway also has an `AgentgatewayModel` resource. A virtual model lists `spec.virtualModel.weighted.targets`, and each target has a `modelRef` and a `weight`. Clients request one model name, and the gateway picks a target. You need no `HTTPRoute` and no `AgentgatewayBackend`.
 
-KubeHarness does not support this option today because the AgentGateway profile leaves `agentgatewayModels.enabled` at the chart default, `false`. A listener that allows `AgentgatewayModel` while `AGW_ENABLE_AGENTGATEWAY_MODELS` is unset stays `ResolvedRefs=False` with reason `InvalidRouteKinds`.
+agentgateway v1.4.1 turns the `AgentgatewayModel` API off by default. To use it, install `kubeharness.AgentGatewayModels()` instead of `kubeharness.AgentGateway()`. The `gateway-agentgateway-models` profile has the same pins as `gateway-agentgateway` and adds the Helm value `agentgatewayModels.enabled=true`, so the controller runs with `AGW_ENABLE_AGENTGATEWAY_MODELS=true`. Under `AgentGateway()`, a listener that allows `AgentgatewayModel` stays `ResolvedRefs=False` with reason `InvalidRouteKinds`.
+
+[`examples/inference/k03_test.go`](examples/inference/k03_test.go) proves the same 50, 30, and 20 split with a virtual model. Its fixtures in [`examples/inference/testdata/k03`](examples/inference/testdata/k03) follow the agentgateway guides:
+
+- `gateway.yaml` allows `HTTPRoute` and `AgentgatewayModel` on the `http` listener, as the [serve a model guide](https://agentgateway.dev/docs/kubernetes/latest/llm/models/serve/) shows.
+- `models.yaml` has three `Internal` models with provider `Custom` that send chats to the kronk Service. Each model rewrites the `model` field to its GGUF id with a transformation. A public virtual model named `split` weights them, as the [virtual models guide](https://agentgateway.dev/docs/kubernetes/latest/llm/models/virtual/) shows.
+- `kronk.yaml` is a symlink to the K01 kronk Deployment and Service.
+
+The virtual model in `models.yaml`:
+
+```yaml
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: split
+spec:
+  parentRefs: [{name: edge, sectionName: http}]
+  virtualModel:
+    weighted:
+      targets:
+        - {modelRef: {name: qwen}, weight: 50}
+        - {modelRef: {name: smol}, weight: 30}
+        - {modelRef: {name: gemma}, weight: 20}
+```
+
+The setup applies one directory:
+
+```go
+h := kubeharness.New(t)
+gc := h.InstallGateway(kubeharness.AgentGatewayModels())
+loadKronk(t, h)
+h.Apply("testdata/k03")
+h.WaitReady("kronk")
+gw := gc.Gateway("edge")
+```
+
+The fixtures have no `HTTPRoute`, so the test does not call `AwaitRoute`. Its first chat to `split` retries until one of the three models answers. Then the test sends 100 chats to `split` and checks the K02 bands. `parseVirtualSplit` in [`examples/inference/split_test.go`](examples/inference/split_test.go) reads the weights from the virtual model. It maps each target to the model that the target's transformation names, because that model answers the chat.
+
+```sh
+go -C examples/inference test -tags e2e -count=1 -timeout 30m -run '^TestK03VirtualModelSplit$' -v .
+```
 
 ## Other examples
 
 - [`examples/orders`](examples/orders) deploys an Orders service and PostgreSQL, runs a migration Job, and checks the stored order.
 - [`examples/gateway`](examples/gateway) covers host and path routing, a cross-namespace `ReferenceGrant`, and a live HTTPRoute weight flip.
 - [`examples/mcp`](examples/mcp) calls an MCP tool through an `AgentgatewayBackend`.
-- [`examples/inference`](examples/inference) routes chats to three models by path in K01 and by weight in K02.
+- [`examples/inference`](examples/inference) routes chats to three models by path in K01, by weight in K02, and through a weighted virtual model in K03.
 
 ## License
 
