@@ -93,6 +93,33 @@ func (k *kronk) observe(resp *http.Response) (observed, error) {
 	return o, nil
 }
 
+// countAnswers sends n chats naming modelName through gw, one at a time, and
+// counts which model of split answered each. Any other answer fails the test.
+func (k *kronk) countAnswers(t *testing.T, gw *kubeharness.Gateway, split []share, modelName string, n int) map[model]int {
+	t.Helper()
+	client := gw.Client()
+	client.Timeout = 30 * time.Second
+	got := map[model]int{}
+	for i := 1; i <= n; i++ {
+		resp, err := client.Do(completion(t, "/v1/chat/completions", modelName))
+		if err != nil {
+			t.Fatalf("request %d of %d: %v", i, n, err)
+		}
+		o, err := k.observe(resp)
+		resp.Body.Close()
+		if err != nil {
+			t.Fatalf("request %d of %d: %v", i, n, err)
+		}
+		m, err := o.answeredByOne(split)
+		if err != nil {
+			t.Fatalf("request %d of %d: %v", i, n, err)
+		}
+		got[m]++
+		t.Logf("request %d of %d answered by %s", i, n, m.alias)
+	}
+	return got
+}
+
 func (k *kronk) await(t *testing.T, gw *kubeharness.Gateway, req *http.Request, judge func(observed) error) observed {
 	t.Helper()
 	var seen observed

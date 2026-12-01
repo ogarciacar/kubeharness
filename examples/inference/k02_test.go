@@ -4,7 +4,6 @@ package inference_test
 
 import (
 	"testing"
-	"time"
 
 	"github.com/ogarciacar/kubeharness"
 )
@@ -27,26 +26,7 @@ func TestK02WeightedSplit(t *testing.T) {
 		return err
 	})
 
-	client := gw.Client()
-	client.Timeout = 30 * time.Second
-	got := map[model]int{}
-	for i := 1; i <= k02Requests; i++ {
-		resp, err := client.Do(completion(t, "/v1/chat/completions", "split"))
-		if err != nil {
-			t.Fatalf("request %d of %d: %v", i, k02Requests, err)
-		}
-		o, err := k.observe(resp)
-		resp.Body.Close()
-		if err != nil {
-			t.Fatalf("request %d of %d: %v", i, k02Requests, err)
-		}
-		m, err := o.answeredByOne(split)
-		if err != nil {
-			t.Fatalf("request %d of %d: %v", i, k02Requests, err)
-		}
-		got[m]++
-		t.Logf("request %d of %d answered by %s", i, k02Requests, m.alias)
-	}
+	got := k.countAnswers(t, gw, split, "split", k02Requests)
 	t.Logf("split: %s", tally(split, got))
 	if err := checkSplit(split, got); err != nil {
 		t.Fatal(err)

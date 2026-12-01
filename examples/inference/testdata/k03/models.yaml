@@ -1,0 +1,57 @@
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: qwen
+spec:
+  parentRefs: [{name: edge, sectionName: http}]
+  visibility: Internal
+  provider: Custom
+  custom:
+    backendRef: {name: kronk, port: 11435}
+    formats: [{type: Completions}]
+  policies:
+    transformations:
+      - {field: model, expression: '"unsloth/Qwen3-0.6B-Q8_0"'}
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: smol
+spec:
+  parentRefs: [{name: edge, sectionName: http}]
+  visibility: Internal
+  provider: Custom
+  custom:
+    backendRef: {name: kronk, port: 11435}
+    formats: [{type: Completions}]
+  policies:
+    transformations:
+      - {field: model, expression: '"bartowski/SmolLM2-135M-Instruct-Q8_0"'}
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: gemma
+spec:
+  parentRefs: [{name: edge, sectionName: http}]
+  visibility: Internal
+  provider: Custom
+  custom:
+    backendRef: {name: kronk, port: 11435}
+    formats: [{type: Completions}]
+  policies:
+    transformations:
+      - {field: model, expression: '"ggml-org/gemma-3-270m-it-Q8_0"'}
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: split
+spec:
+  parentRefs: [{name: edge, sectionName: http}]
+  virtualModel:
+    weighted:
+      targets:
+        - {modelRef: {name: qwen}, weight: 50}
+        - {modelRef: {name: smol}, weight: 30}
+        - {modelRef: {name: gemma}, weight: 20}

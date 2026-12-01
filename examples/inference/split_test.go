@@ -1,11 +1,15 @@
 package inference_test
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"math/rand/v2"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -17,7 +21,10 @@ type share struct {
 	weight int
 }
 
-const k02Route = "testdata/k02/route.yaml"
+const (
+	k02Route  = "testdata/k02/route.yaml"
+	k03Models = "testdata/k03/models.yaml"
+)
 
 type backendRef struct {
 	Kind   string `json:"kind"`
@@ -84,6 +91,123 @@ func loadSplit(t *testing.T) []share {
 	return split
 }
 
+type modelDoc struct {
+	Kind     string `json:"kind"`
+	Metadata struct {
+		Name string `json:"name"`
+	} `json:"metadata"`
+	Spec struct {
+		Policies struct {
+			Transformations []struct {
+				Field      string `json:"field"`
+				Expression string `json:"expression"`
+			} `json:"transformations"`
+		} `json:"policies"`
+		VirtualModel *struct {
+			Weighted *struct {
+				Targets []struct {
+					ModelRef struct {
+						Name string `json:"name"`
+					} `json:"modelRef"`
+					Weight int `json:"weight"`
+				} `json:"targets"`
+			} `json:"weighted"`
+		} `json:"virtualModel"`
+	} `json:"spec"`
+}
+
+func loadVirtualSplit(t *testing.T) (string, []share) {
+	t.Helper()
+	b, err := os.ReadFile(k03Models)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, split, err := parseVirtualSplit(b)
+	if err != nil {
+		t.Fatalf("%s: %v", k03Models, err)
+	}
+	return name, split
+}
+
+// parseVirtualSplit returns the name of the one weighted virtual model in
+// data and the weight of each target. A target's model is the kronk model its
+// model transformation rewrites the request to, because that model answers.
+func parseVirtualSplit(data []byte) (string, []share, error) {
+	dec := utilyaml.NewYAMLOrJSONDecoder(bytes.NewReader(data), 4096)
+	rewrites := map[string]model{}
+	var virtual *modelDoc
+	for {
+		var doc modelDoc
+		if err := dec.Decode(&doc); errors.Is(err, io.EOF) {
+			break
+		} else if err != nil {
+			return "", nil, err
+		}
+		if doc.Kind != "AgentgatewayModel" {
+			return "", nil, fmt.Errorf("kind %s, want AgentgatewayModel", doc.Kind)
+		}
+		if vm := doc.Spec.VirtualModel; vm != nil {
+			if vm.Weighted == nil {
+				return "", nil, fmt.Errorf("virtual model %s is not weighted", doc.Metadata.Name)
+			}
+			if virtual != nil {
+				return "", nil, fmt.Errorf("virtual models %s and %s, want one", virtual.Metadata.Name, doc.Metadata.Name)
+			}
+			virtual = &doc
+			continue
+		}
+		m, err := rewrittenTo(doc)
+		if err != nil {
+			return "", nil, err
+		}
+		rewrites[doc.Metadata.Name] = m
+	}
+	if virtual == nil {
+		return "", nil, errors.New("no weighted virtual model")
+	}
+	var split []share
+	seen := map[model]string{}
+	for _, target := range virtual.Spec.VirtualModel.Weighted.Targets {
+		ref := target.ModelRef.Name
+		m, ok := rewrites[ref]
+		if !ok {
+			return "", nil, fmt.Errorf("target %s is not a concrete model in the file", ref)
+		}
+		if prev, dup := seen[m]; dup {
+			return "", nil, fmt.Errorf("targets %s and %s both reach %s", prev, ref, m.id)
+		}
+		seen[m] = ref
+		weight := target.Weight
+		if weight == 0 {
+			weight = 1 // the CRD default
+		}
+		split = append(split, share{m, weight})
+	}
+	if len(split) == 0 {
+		return "", nil, fmt.Errorf("virtual model %s has no targets", virtual.Metadata.Name)
+	}
+	return virtual.Metadata.Name, split, nil
+}
+
+func rewrittenTo(doc modelDoc) (model, error) {
+	for _, tr := range doc.Spec.Policies.Transformations {
+		if tr.Field != "model" {
+			continue
+		}
+		id, err := strconv.Unquote(tr.Expression)
+		if err != nil {
+			return model{}, fmt.Errorf("model %s rewrites model to %s, want a CEL string literal", doc.Metadata.Name, tr.Expression)
+		}
+		for _, m := range models {
+			if m.id == id {
+				return m, nil
+			}
+		}
+		return model{}, fmt.Errorf("model %s rewrites model to %q, which kronk does not serve", doc.Metadata.Name, id)
+	}
+	return model{}, fmt.Errorf("model %s has no model transformation", doc.Metadata.Name)
+}
+
 // agentgateway v1.4.1 picks each request's backend at random by weight, so a
 // correct split only lands near its weights. band is the expected count plus
 // or minus three binomial standard deviations.
@@ -147,6 +271,46 @@ func TestK02RouteWeights(t *testing.T) {
 	for i := range want {
 		if got[i] != want[i] {
 			t.Errorf("backend %d = %s weight %d, want %s weight %d", i, got[i].m.alias, got[i].weight, want[i].m.alias, want[i].weight)
+		}
+	}
+}
+
+func TestK03VirtualModelWeights(t *testing.T) {
+	name, got := loadVirtualSplit(t)
+	if name != "split" {
+		t.Errorf("virtual model %q, want split", name)
+	}
+	want := []share{{qwen, 50}, {smol, 30}, {gemma, 20}}
+	if !slices.Equal(got, want) {
+		t.Errorf("targets %v, want %v", got, want)
+	}
+}
+
+func TestParseVirtualSplitRejectsNearMisses(t *testing.T) {
+	concrete := func(name, expr string) string {
+		return fmt.Sprintf("kind: AgentgatewayModel\nmetadata: {name: %s}\nspec:\n  policies:\n    transformations: [{field: model, expression: '%s'}]\n---\n", name, expr)
+	}
+	virtual := func(targets string) string {
+		return "kind: AgentgatewayModel\nmetadata: {name: split}\nspec:\n  virtualModel:\n    weighted:\n      targets: [" + targets + "]\n"
+	}
+	qwenDoc := concrete("qwen", `"`+qwen.id+`"`)
+	smolDoc := concrete("smol", `"`+smol.id+`"`)
+	if name, split, err := parseVirtualSplit([]byte(qwenDoc + smolDoc + virtual("{modelRef: {name: qwen}}, {modelRef: {name: smol}, weight: 3}"))); err != nil || name != "split" || !slices.Equal(split, []share{{qwen, 1}, {smol, 3}}) {
+		t.Errorf("default weight: got %q %v %v, want split [qwen 1, smol 3]", name, split, err)
+	}
+	for name, doc := range map[string]string{
+		"target with no concrete model":          qwenDoc + virtual("{modelRef: {name: smol}, weight: 1}"),
+		"two targets rewrite to one kronk model": qwenDoc + concrete("smol", `"`+qwen.id+`"`) + virtual("{modelRef: {name: qwen}, weight: 1}, {modelRef: {name: smol}, weight: 1}"),
+		"rewrite kronk does not serve":           concrete("qwen", `"unsloth/Qwen3-8B"`) + virtual("{modelRef: {name: qwen}, weight: 1}"),
+		"rewrite that is not a literal":          concrete("qwen", `llmRequest.model`) + virtual("{modelRef: {name: qwen}, weight: 1}"),
+		"concrete model with no rewrite":         "kind: AgentgatewayModel\nmetadata: {name: qwen}\nspec: {}\n---\n" + virtual("{modelRef: {name: qwen}, weight: 1}"),
+		"no virtual model":                       qwenDoc,
+		"failover virtual model":                 qwenDoc + "kind: AgentgatewayModel\nmetadata: {name: split}\nspec:\n  virtualModel:\n    failover: {targets: [{modelRef: {name: qwen}, priority: 0}]}\n",
+		"two virtual models":                     qwenDoc + virtual("{modelRef: {name: qwen}, weight: 1}") + "---\n" + virtual("{modelRef: {name: qwen}, weight: 1}"),
+		"HTTPRoute":                              "kind: HTTPRoute\nmetadata: {name: llm}\n",
+	} {
+		if _, split, err := parseVirtualSplit([]byte(doc)); err == nil {
+			t.Errorf("%s: parseVirtualSplit accepted it as %v", name, split)
 		}
 	}
 }
