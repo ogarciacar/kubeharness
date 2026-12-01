@@ -265,6 +265,61 @@ The fixtures have no `HTTPRoute`, so the test does not call `AwaitRoute`. Its fi
 go -C examples/inference test -tags e2e -count=1 -timeout 30m -run '^TestK03VirtualModelSplit$' -v .
 ```
 
+### Film the virtual model
+
+The figure plays a recorded `TestK03VirtualModelSplit` trace under `gateway-agentgateway-models`. Each chat lights the lamp of the model named in the response. The lever stays on the kronk post. The video runs for 87.8 seconds.
+
+[Play the K03 replay](docs/figure/videos/K03-gateway-agentgateway-models-replay.mp4)
+
+<video src="docs/figure/videos/K03-gateway-agentgateway-models-replay.mp4" controls width="720"></video>
+
+Rebuild the video from the trace in the repository. Run the commands from the repository root. [Verify the kubeharness figure](.cursor/skills/verify-kubeharness-figure/SKILL.md) describes the page and `record.sh`.
+
+1. Build the replay page.
+
+```sh
+(cd docs/figure && node build.mjs --traces traces)
+```
+
+2. Record the agentgateway models K03 replay.
+
+```sh
+.cursor/skills/verify-kubeharness-figure/scripts/record.sh gateway-agentgateway-models K03 --replay
+```
+
+3. Copy the mp4 into `docs/figure/videos/`.
+
+```sh
+mkdir -p docs/figure/videos
+cp .cursor/skills/verify-kubeharness-figure/artifacts/<run>/gateway-agentgateway-models-K03-replay.mp4 docs/figure/videos/K03-gateway-agentgateway-models-replay.mp4
+```
+
+`record.sh` prints the `<run>` directory.
+
+Replace the trace when you want the video to show a new run.
+
+1. Run the test and keep its artifacts.
+
+```sh
+go -C examples/inference test -tags e2e -count=1 -timeout 30m -run '^TestK03VirtualModelSplit$' -v -artifacts -outputdir /tmp/k03-artifacts
+```
+
+2. Copy the trace to `docs/figure/traces/K03-gateway-agentgateway-models.jsonl`.
+
+```sh
+cp "$(find /tmp/k03-artifacts -name 'kubeharness-trace-*.jsonl' -print -quit)" docs/figure/traces/K03-gateway-agentgateway-models.jsonl
+```
+
+3. Build the replay page, record it, and copy the mp4, using the three commands above.
+
+Check the recording against the trace. `record.sh` writes a `.phases.txt` file beside the mp4.
+
+```sh
+node docs/figure/tools/phases-check.mjs docs/figure/traces/K03-gateway-agentgateway-models.jsonl K03 .cursor/skills/verify-kubeharness-figure/artifacts/<run>/gateway-agentgateway-models-K03-replay.phases.txt
+```
+
+The command prints `phases check passed` when the frame counts match the figure.
+
 ## Other examples
 
 - [`examples/orders`](examples/orders) deploys an Orders service and PostgreSQL, runs a migration Job, and checks the stored order.
