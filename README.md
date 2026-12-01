@@ -145,7 +145,60 @@ A passing run takes about 100 seconds. It logs one line per chat, then the split
 --- PASS: TestK02WeightedSplit (105.52s)
 ```
 
-To record the proof as a video, screen-record the terminal while the command runs. The per-chat lines show each request arrive at a model. The `split:` line shows the totals next to the bands.
+### Film the split
+
+The figure plays a recorded `TestK02WeightedSplit` trace. Each chat lights the lamp of the model named in the response. The lever stays on the kronk post. The video runs for 91.6 seconds.
+
+[Play the K02 replay](docs/figure/videos/K02-gateway-agentgateway-replay.mp4)
+
+<video src="docs/figure/videos/K02-gateway-agentgateway-replay.mp4" controls width="720"></video>
+
+Rebuild the video from the trace in the repository. Run the commands from the repository root. [Verify the kubeharness figure](.cursor/skills/verify-kubeharness-figure/SKILL.md) describes the page and `record.sh`.
+
+1. Build the replay page.
+
+```sh
+(cd docs/figure && node build.mjs --traces traces)
+```
+
+2. Record the agentgateway K02 replay.
+
+```sh
+.cursor/skills/verify-kubeharness-figure/scripts/record.sh gateway-agentgateway K02 --replay
+```
+
+3. Copy the mp4 into `docs/figure/videos/`.
+
+```sh
+mkdir -p docs/figure/videos
+cp .cursor/skills/verify-kubeharness-figure/artifacts/<run>/gateway-agentgateway-K02-replay.mp4 docs/figure/videos/K02-gateway-agentgateway-replay.mp4
+```
+
+`record.sh` prints the `<run>` directory.
+
+Replace the trace when you want the video to show a new run.
+
+1. Run the test and keep its artifacts.
+
+```sh
+go -C examples/inference test -tags e2e -count=1 -timeout 30m -run '^TestK02WeightedSplit$' -v -artifacts -outputdir /tmp/k02-artifacts
+```
+
+2. Copy the trace to `docs/figure/traces/K02-gateway-agentgateway.jsonl`.
+
+```sh
+cp "$(find /tmp/k02-artifacts -name 'kubeharness-trace-*.jsonl' -print -quit)" docs/figure/traces/K02-gateway-agentgateway.jsonl
+```
+
+3. Build the replay page, record it, and copy the mp4, using the three commands above.
+
+Check the recording against the trace. `record.sh` writes a `.phases.txt` file beside the mp4.
+
+```sh
+node docs/figure/tools/phases-check.mjs docs/figure/traces/K02-gateway-agentgateway.jsonl K02 .cursor/skills/verify-kubeharness-figure/artifacts/<run>/gateway-agentgateway-K02-replay.phases.txt
+```
+
+The command prints `phases check passed` when the frame counts match the figure.
 
 ### Why the test checks a band
 
