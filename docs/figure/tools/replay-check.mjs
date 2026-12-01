@@ -263,8 +263,17 @@ for (const r of of("K01")) {
   const answers = answersOf(r.lines);
   for (const a of answers) assert.ok(a.id in models, `${r.name}: the answer to /m/${a.alias}/ names ${a.id}, which is not a key of REPLAY.K01.models`);
   for (const id of ids) assert.ok(answers.some((a) => a.id === id), `${r.name}: ${id} answers at least once`);
-  for (const a of answers) assert.equal(models[a.id].backend, a.want, `${r.name}: /m/${a.alias}/ under ${a.dir} goes to backend ${a.want}, and ${a.id} answered`);
-  assert.ok(answers.some((a) => a.want !== a.alias), `${r.name}: a request ran under a route that crosses its alias`);
+  // A matching answer has the model the applied route pins. After a crossed
+  // route, a good-route /m/smol/ can still name Qwen once (proxy lag); the
+  // test rejects that and asks again, so lag answers are allowed here.
+  const matched = answers.filter((a) => models[a.id].backend === a.want);
+  for (const id of ids) assert.ok(matched.some((a) => a.id === id), `${r.name}: ${id} answers at least once under the route that pins it`);
+  assert.ok(matched.some((a) => a.want !== a.alias), `${r.name}: a request ran under a route that crosses its alias`);
+  for (const a of answers.filter((a) => models[a.id].backend !== a.want)) {
+    assert.equal(a.alias, "smol", `${r.name}: only /m/smol/ may lag after a crossed route, got /m/${a.alias}/`);
+    assert.equal(a.want, "smol", `${r.name}: lag answers only under the good route`);
+    assert.equal(models[a.id].backend, "qwen", `${r.name}: lag answers still name the crossed Qwen pin`);
+  }
   const pulsed = r.steps.filter((s) => s.pulses.length);
   for (const s of pulsed) {
     const id = ids.find((k) => s.say.includes(`from ${k}`));
@@ -276,6 +285,7 @@ for (const r of of("K01")) {
   assert.ok(pulsed.some((s) => s.model === -1 && s.say.includes("/m/unknown/")), `${r.name}: /m/unknown/ lights no lamp`);
   assert.ok(r.steps.filter((s) => s.at * 1000 < bodyOf(r.events).from).every((s) => s.model === -1), `${r.name}: no lamp lights before the body`);
   assert.ok(r.steps.every((s) => Number.isInteger(s.model) && s.display === (s.model >= 0 ? models[ids[s.model]].tag : "")) && r.steps.slice(r.steps.findIndex((s) => s.lamp === 6)).every((s) => s.model === -1 && s.display === ""), `${r.name}: every step carries a lamp slot and the display shows its tag or nothing, and cleanup turns the lamps and the display off`);
+  assertModelCounts(r, ids);
   const senders = new Set(r.lines.filter((e) => e.ev === "request").map((e) => e.in));
   const bodyModel = new Map(r.lines.filter((e) => e.ev === "body").map((e) => [e.id, ids.indexOf(modelIn(e.head))]));
   const slots = r.lines.flatMap((e) => (e.ev === "request" ? [bodyModel.get(e.id) ?? -1] : e.ev === "call" && !senders.has(e.id) ? [-1] : []));
@@ -311,6 +321,7 @@ for (const r of of("K02")) {
   }
   assert.deepEqual([...new Set(pulsed.map((s) => s.model))].sort(), ids.map((_, i) => i), `${r.name}: every model lamp lights`);
   assert.ok(!pulsesOf(r.steps).includes("b"), `${r.name}: no pulse travels to the hidden post b`);
+  assertModelCounts(r, ids);
 }
 
 // K03: testdata/k03/models.yaml virtual model split, weights 50/30/20.
@@ -340,6 +351,19 @@ for (const r of of("K03")) {
   }
   assert.deepEqual([...new Set(pulsed.map((s) => s.model))].sort(), ids.map((_, i) => i), `${r.name}: every model lamp lights`);
   assert.ok(!pulsesOf(r.steps).includes("b"), `${r.name}: no pulse travels to the hidden post b`);
+  assertModelCounts(r, ids);
+}
+
+/** Running per-model answer totals on each step; finals hold through cleanup. */
+function assertModelCounts(r, ids) {
+  const tallies = ids.map(() => 0);
+  for (const s of r.steps) {
+    if (s.pulses?.length && s.model >= 0) tallies[s.model]++;
+    assert.ok(Array.isArray(s.counts) && s.counts.length === ids.length, `${r.name}: step at ${s.at} carries one count per model`);
+    assert.deepEqual(s.counts, tallies, `${r.name}: step at ${s.at} (${s.say}) counts ${tallies.join("/")} after ${tallies.reduce((a, b) => a + b, 0)} answers`);
+  }
+  assert.ok(tallies.every((n) => n > 0), `${r.name}: every model answered at least once (${tallies.join("/")})`);
+  assert.deepEqual(r.steps.at(-1).counts, tallies, `${r.name}: cleanup keeps the final per-model totals`);
 }
 
 execFileSync(process.execPath, ["build.mjs", "--traces", dir], { cwd: fig });
@@ -349,10 +373,13 @@ const keysProbe = (r) => `Array.from({ length: ${r.steps.length} }, (_, step) =>
   const shown = (el) => getComputedStyle(el).display !== "none";
   const slots = (sel, key) => [...document.querySelectorAll(sel)].filter(shown).sort((a, b) => a.dataset[key] - b.dataset[key]);
   const labels = slots("[data-model-label]", "modelLabel");
+  const counts = slots("[data-model-count]", "modelCount");
   const lamps = slots("[data-model]", "model");
   return {
     tags: labels.map((el) => el.textContent),
+    counts: counts.map((el) => el.textContent),
     bold: labels.filter((el) => getComputedStyle(el).fontWeight === "700").map((el) => +el.dataset.modelLabel),
+    boldCounts: counts.filter((el) => getComputedStyle(el).fontWeight === "700").map((el) => +el.dataset.modelCount),
     lamps: lamps.length,
     lit: lamps.filter((el) => el.hasAttribute("data-on")).map((el) => +el.dataset.model),
     vents: [...document.querySelectorAll("[data-unkeyed]")].every(shown),
@@ -366,11 +393,14 @@ runs.forEach((r, n) => {
   const tags = Object.values(r.facts.models ?? {}).map((m) => m.tag);
   keys[n].forEach((k, step) => {
     const on = r.steps[step].model >= 0 ? [r.steps[step].model] : [];
+    const wantCounts = tags.length ? (r.steps[step].counts ?? tags.map(() => 0)).map(String) : [];
     assert.deepEqual(k.tags, tags, `${r.name}: at step ${step} the page labels its lamps ${tags.join(", ") || "with nothing"}, in lamp order`);
+    assert.deepEqual(k.counts, wantCounts, `${r.name}: at step ${step} the page shows per-model counts ${wantCounts.join("/") || "(none)"}`);
     assert.equal(k.lamps, tags.length, `${r.name}: at step ${step} the page shows one lamp per tag`);
     assert.equal(k.vents, !tags.length, `${r.name}: at step ${step} post a's vents ${tags.length ? "give way to the lamp keys" : "show"}`);
     assert.deepEqual(k.lit, on, `${r.name}: at step ${step} (${r.steps[step].say}) ${on.length ? `only lamp ${on[0]} is lit` : "no lamp is lit"}`);
     assert.deepEqual(k.bold, on, `${r.name}: at step ${step} (${r.steps[step].say}) ${on.length ? `only the tag ${tags[on[0]]} is emphasised` : "no tag is emphasised"}`);
+    assert.deepEqual(k.boldCounts, on, `${r.name}: at step ${step} (${r.steps[step].say}) ${on.length ? `only count ${on[0]} is emphasised` : "no count is emphasised"}`);
   });
 });
 const panel = /<aside class="kh-names"[\s\S]*?<\/aside>/.exec(html)[0];

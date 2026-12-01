@@ -320,7 +320,7 @@ export function reportText(s) {
   return s.report ?? `kubeharness cluster=${s.cluster} phase=${s.phase}${s.profile ? ` profile=${s.profile}` : ""}`;
 }
 
-const view = (s, x) => ({ checks: x.checks.map((c) => s.checks[c.id] ?? "wait"), verdict: s.verdict, stopped: s.stopped, lamp: s.lamp, phase: s.phase, cart: s.cart, show: s.show, gate: s.gate, lever: s.lever, ready: s.ready, mcp: s.mcp, display: s.display, model: s.model, say: sayText(s), report: reportText(s), plate: s.cluster });
+const view = (s, x) => ({ checks: x.checks.map((c) => s.checks[c.id] ?? "wait"), verdict: s.verdict, stopped: s.stopped, lamp: s.lamp, phase: s.phase, cart: s.cart, show: s.show, gate: s.gate, lever: s.lever, ready: s.ready, mcp: s.mcp, display: s.display, model: s.model, counts: s.counts, say: sayText(s), report: reportText(s), plate: s.cluster });
 
 /**
  * Fold the trace and cut a step wherever the drawn state, the say line or the
@@ -335,16 +335,26 @@ export function stepsFromTrace(events, facts, { tail = 1.2 } = {}) {
   const x = { facts, ex: exchanges(events, facts), calls: callsOf(events), senders: new Set(events.filter((e) => e.ev === "request").map((e) => e.in)), checks, checkIds: new Set(checks.map((c) => c.id)) };
   const objects = objectsOf(events, facts);
   const touched = [];
-  let s = { lamp: 0, phase: "new", cart: 1, show: false, gate: !facts.gate, lever: "none", ready: { a: false, b: false }, mcp: false, display: "", model: facts.models ? -1 : undefined, calls: [], last: "", obs: "", report: null, cluster: "", profile: "", checks: {}, verdict: null, stopped: -1 };
+  const nModels = facts.models ? Object.keys(facts.models).length : 0;
+  let counts = nModels ? Array.from({ length: nModels }, () => 0) : undefined;
+  let s = { lamp: 0, phase: "new", cart: 1, show: false, gate: !facts.gate, lever: "none", ready: { a: false, b: false }, mcp: false, display: "", model: facts.models ? -1 : undefined, counts, calls: [], last: "", obs: "", report: null, cluster: "", profile: "", checks: {}, verdict: null, stopped: -1 };
   const steps = [];
   for (const e of events) {
     const before = s;
     s = ON[e.ev](s, e, x);
+    // One increment per answered chat: request events that light a model lamp.
+    if (counts && e.ev === "request" && Number.isInteger(s.model) && s.model >= 0) {
+      counts = counts.map((n, i) => (i === s.model ? n + 1 : n));
+    }
+    if (counts) s = { ...s, counts };
     const at = e.at / 1000;
     const v = view(s, x);
     const last = steps.at(-1);
     if (!last || Object.keys(v).some((k) => JSON.stringify(last[k]) !== JSON.stringify(v[k]))) {
-      if (last?.at === at && last.lamp === v.lamp) Object.assign(last, v);
+      // Same-ms events can share a step only when the drawn bench is unchanged.
+      // A second request in the same millisecond with a different lever (or an
+      // already-pulsed step) must stay its own step so each pulse keeps its say.
+      if (last?.at === at && last.lamp === v.lamp && last.lever === v.lever && !last.pulses.length) Object.assign(last, v);
       else {
         steps.push({ at, gap: 0, ...v, pulses: [] });
         touched.push(new Set());

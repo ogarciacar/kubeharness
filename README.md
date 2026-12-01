@@ -6,7 +6,7 @@ KubeHarness is a Go library for testing real Kubernetes platform behavior from `
 
 Use this guide to publish one model name and send 50% of chats to model 1, 30% to model 2, and 20% to model 3 through agentgateway's `AgentgatewayModel` API. You need no `HTTPRoute` and no `AgentgatewayBackend`. The last step proves the split with 100 requests.
 
-The figure plays a recorded `TestK03VirtualModelSplit` run. Each chat lights the lamp of the model named in the response. The GIF below is that replay at 4× speed. The [full-resolution MP4](https://github.com/ogarciacar/kubeharness/releases/download/figure-videos/K03-gateway-agentgateway-models-replay.mp4) is 95.2 seconds.
+The figure plays a recorded `TestK03VirtualModelSplit` run. Each chat lights the lamp of the model named in the response. The GIF below is that replay at 4× speed. The [full-resolution MP4](https://github.com/ogarciacar/kubeharness/releases/download/figure-videos/K03-gateway-agentgateway-models-replay.mp4) is 138.1 seconds.
 
 ![K03 virtual model weighted split replay](docs/figure/videos/K03-gateway-agentgateway-models-replay.gif)
 
